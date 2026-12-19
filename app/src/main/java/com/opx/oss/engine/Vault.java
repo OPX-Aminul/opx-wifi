@@ -168,7 +168,7 @@ public final class Vault {
     }
 
     private static byte[] decrypt(byte[] iv, byte[] from, int offset, int length)
-            throws GeneralSecurityException {
+            throws GeneralSecurityException, IOException {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(TAG_BITS, iv));
         return cipher.doFinal(from, offset, length);
