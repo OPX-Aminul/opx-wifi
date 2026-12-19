@@ -8,7 +8,7 @@
     android:layout_height="wrap_content"
     android:layout_margin="12dp"
     app:cardBackgroundColor="@color/light_contrast"
-    app:cardCornerRadius="24dp"
+    app:cardCornerRadius="28dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/light_lite_contrast"
     app:strokeWidth="1dp">
@@ -17,11 +17,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="20dp"
         android:paddingBottom="12dp">
+
+        <!-- Aurora accent bar across the top of the target sheet. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:background="@drawable/bg_aurora_hero" />
 
         <FrameLayout
             android:layout_width="100dp"
+            android:layout_marginTop="18dp"
             android:layout_height="100dp"
             android:layout_gravity="center"
             android:background="@drawable/settings_icon_bg">
@@ -119,11 +125,11 @@
             android:layout_marginStart="20dp"
             android:layout_marginTop="10dp"
             android:layout_marginEnd="20dp"
-            android:backgroundTint="#FFEBEE"
+            android:backgroundTint="@color/tile_red"
             android:visibility="gone"
             app:cardCornerRadius="14dp"
             app:cardElevation="0dp"
-            app:strokeColor="#EF5350"
+            app:strokeColor="@color/red"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -141,14 +147,14 @@
                     android:layout_height="22dp"
                     android:contentDescription="@string/wifi_target_wps_locked"
                     android:src="@drawable/warning"
-                    app:tint="#C62828" />
+                    app:tint="@color/red" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:text="@string/wifi_target_wps_locked"
-                    android:textColor="#B71C1C"
+                    android:textColor="@color/red"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>

@@ -10,7 +10,7 @@
     android:id="@+id/refresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/light_contrast"
+    android:background="@android:color/transparent"
     android:layoutAnimation="@anim/layout_stagger_up">
 
     <androidx.core.widget.NestedScrollView
@@ -373,7 +373,7 @@
                         android:textAllCaps="false"
                         android:textColor="@color/stryker_accent"
                         android:textSize="12sp"
-                        app:cornerRadius="14dp" />
+                        app:cornerRadius="18dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -392,7 +392,7 @@
                     android:text="@string/wifi_scan"
                     android:textAllCaps="false"
                     android:textSize="13sp"
-                    app:cornerRadius="14dp" />
+                    app:cornerRadius="18dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/wifi_scan_builtin"
@@ -405,7 +405,7 @@
                     android:textAllCaps="false"
                     android:textColor="@color/stryker_accent"
                     android:textSize="13sp"
-                    app:cornerRadius="14dp" />
+                    app:cornerRadius="18dp" />
             </LinearLayout>
 
             <TextView
@@ -460,7 +460,7 @@
                             android:textAllCaps="false"
                             android:textColor="@color/stryker_accent"
                             android:textSize="12sp"
-                            app:cornerRadius="14dp" />
+                            app:cornerRadius="18dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/wifi_usb_copy"
@@ -473,7 +473,7 @@
                             android:textAllCaps="false"
                             android:textColor="@color/stryker_accent"
                             android:textSize="12sp"
-                            app:cornerRadius="14dp" />
+                            app:cornerRadius="18dp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -486,7 +486,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:visibility="gone">
+                android:visibility="gone"
+                app:strokeColor="@color/stryker_accent"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -577,7 +579,7 @@
                 android:text="@string/wifi_section_networks"
                 android:textAllCaps="true"
                 android:letterSpacing="0.08"
-                android:textColor="#AB47BC"
+                android:textColor="@color/accent_local"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -638,7 +640,7 @@
                         android:layout_marginTop="16dp"
                         android:text="@string/wifi_retry"
                         android:textColor="@color/stryker_accent"
-                        app:cornerRadius="14dp"
+                        app:cornerRadius="18dp"
                         app:icon="@drawable/update"
                         app:iconGravity="textStart"
                         app:iconSize="18dp"
@@ -737,5 +739,6 @@
         android:contentDescription="@string/wifi_fab_title"
         android:src="@drawable/auto_awesome"
         app:backgroundTint="@color/stryker_accent"
+        app:cornerRadius="22dp"
         app:tint="@android:color/white" />
 </FrameLayout>

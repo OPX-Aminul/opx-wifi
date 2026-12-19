@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Aurora drawer: deep-space panel, gradient logo tile, glass status pill. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/light_contrast"
+    android:background="@color/toolbar_color"
     android:fillViewport="true"
     android:scrollbars="none">
 
@@ -11,10 +12,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="20dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="24dp">
+        android:paddingStart="18dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="28dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -23,24 +24,24 @@
             android:orientation="horizontal">
 
             <FrameLayout
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/dashboard_tile_bg_blue">
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_aurora_hero">
 
                 <ImageView
                     android:id="@+id/drawer_logo"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_white"
                     android:contentDescription="@string/app_name"
-                    app:tint="@color/stryker_logo_accent" />
+                    app:tint="@android:color/white" />
             </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="14dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -50,17 +51,17 @@
                     android:fontFamily="@font/lato"
                     android:text="@string/app_name"
                     android:textColor="@color/night_contrast_2"
-                    android:textSize="22sp"
+                    android:textSize="23sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/drawer_version"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="-2dp"
+                    android:layout_marginTop="1dp"
                     android:fontFamily="monospace"
                     android:text="@string/about_version_unknown"
-                    android:textColor="@color/grey"
+                    android:textColor="@color/stryker_accent_contrast"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -68,36 +69,37 @@
                 android:id="@+id/menu_close_drawer"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_chip_glass"
                 android:contentDescription="@string/drawer_close"
-                android:padding="10dp"
+                android:padding="11dp"
                 android:src="@drawable/close"
-                app:tint="@color/grey" />
+                app:tint="@color/night_contrast" />
         </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            app:cardBackgroundColor="#1A2E7D32"
-            app:cardCornerRadius="12dp"
+            android:layout_marginTop="20dp"
+            app:cardBackgroundColor="@color/tile_green"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            app:strokeColor="#2E5E4E"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="8dp">
+                android:paddingStart="14dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="10dp">
 
                 <View
                     android:id="@+id/drawer_status_dot"
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
                     android:background="@drawable/sev_dot_bg"
                     android:backgroundTint="@color/green" />
 
@@ -105,7 +107,7 @@
                     android:id="@+id/drawer_runtime_status"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="9dp"
                     android:layout_weight="1"
                     android:text="@string/notification_state_starting"
                     android:textColor="@color/night_contrast_2"
@@ -116,14 +118,14 @@
                     android:id="@+id/drawer_arch_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/settings_value_chip_bg"
+                    android:background="@drawable/bg_chip_glass"
                     android:fontFamily="monospace"
-                    android:paddingStart="6dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="2dp"
+                    android:paddingStart="8dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="3dp"
                     android:text="arm64"
-                    android:textColor="@color/grey"
+                    android:textColor="@color/stryker_accent_contrast"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -133,9 +135,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="6dp"
-            android:letterSpacing="0.08"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="8dp"
+            android:letterSpacing="0.1"
             android:text="@string/nav_section_essentials"
             android:textAllCaps="true"
             android:textColor="@color/stryker_accent"
@@ -158,12 +160,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:layout_marginTop="18dp"
-            android:layout_marginBottom="6dp"
-            android:letterSpacing="0.08"
+            android:layout_marginTop="22dp"
+            android:layout_marginBottom="8dp"
+            android:letterSpacing="0.1"
             android:text="@string/nav_section_wireless"
             android:textAllCaps="true"
-            android:textColor="#3949AB"
+            android:textColor="@color/stryker_accent_contrast"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -183,12 +185,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:layout_marginTop="18dp"
-            android:layout_marginBottom="6dp"
-            android:letterSpacing="0.08"
+            android:layout_marginTop="22dp"
+            android:layout_marginBottom="8dp"
+            android:letterSpacing="0.1"
             android:text="@string/nav_section_about"
             android:textAllCaps="true"
-            android:textColor="#5E35B1"
+            android:textColor="@color/accent_utilities"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -199,8 +201,8 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="22dp"
-            android:layout_marginBottom="14dp"
+            android:layout_marginTop="26dp"
+            android:layout_marginBottom="16dp"
             android:background="@color/light_lite_contrast" />
 
         <TextView

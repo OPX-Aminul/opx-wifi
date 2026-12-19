@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Opx" parent="Theme.Material3.Light.NoActionBar">
+    <style name="Theme.Opx" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/stryker_accent</item>
         <item name="colorPrimaryDark">@color/toolbar_color</item>
         <item name="colorPrimaryVariant">@color/stryker_accent</item>
@@ -14,11 +14,11 @@
         <item name="colorOnSurface">@color/night_contrast_2</item>
         <item name="colorOnSurfaceVariant">@color/grey</item>
         <item name="colorOutline">@color/light_lite_contrast</item>
-        <item name="android:colorBackground">@color/light_contrast</item>
-        <item name="android:statusBarColor">@color/toolbar_color</item>
-        <item name="android:navigationBarColor">@color/toolbar_color</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorBackground">@color/dash_surface</item>
+        <item name="android:statusBarColor">@color/dash_surface</item>
+        <item name="android:navigationBarColor">@color/dash_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:textColorPrimary">@color/night_contrast_2</item>
         <item name="android:textViewStyle">@style/Widget.Opx.TextView</item>
         <item name="android:fontFamily">@font/lato</item>
@@ -48,10 +48,10 @@
         <item name="android:fontFamily">@font/lato</item>
     </style>
 
-    <!-- The visible card in every screen: white, 20dp, hairline stroke, no shadow. -->
+    <!-- The visible card in every screen: aurora glass, 24dp, hairline stroke, no shadow. -->
     <style name="OpxCard" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">@color/light_contrast</item>
-        <item name="cardCornerRadius">20dp</item>
+        <item name="cardCornerRadius">24dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/light_lite_contrast</item>
         <item name="strokeWidth">1dp</item>

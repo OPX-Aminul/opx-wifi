@@ -219,7 +219,7 @@ public class CredentialsFragment extends Fragment
         TextView howTitle = new TextView(context);
         howTitle.setText(R.string.cred_how_title);
         howTitle.setTextSize(11);
-        howTitle.setTextColor(0xFF757575);
+        howTitle.setTextColor(0xFF8B98B8);
         howTitle.setLetterSpacing(0.08f);
         howTitle.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
@@ -231,7 +231,7 @@ public class CredentialsFragment extends Fragment
         TextView how = new TextView(context);
         how.setText(howText(kind, capture));
         how.setTextSize(13);
-        how.setTextColor(0xFF1C1C1C);
+        how.setTextColor(0xFFF4F6FF);
         how.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams howParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -264,7 +264,7 @@ public class CredentialsFragment extends Fragment
         TextView name = new TextView(context);
         name.setText(label.toUpperCase(Locale.US));
         name.setTextSize(10);
-        name.setTextColor(0xFF9E9E9E);
+        name.setTextColor(0xFF8B98B8);
         name.setLetterSpacing(0.08f);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
@@ -276,7 +276,7 @@ public class CredentialsFragment extends Fragment
         TextView text = new TextView(context);
         text.setText(value);
         text.setTextSize(14);
-        text.setTextColor(0xFF1C1C1C);
+        text.setTextColor(0xFFF4F6FF);
         text.setTextIsSelectable(true);
         if (mono) text.setTypeface(Typeface.MONOSPACE);
         body.addView(text);

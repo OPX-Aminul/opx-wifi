@@ -34,7 +34,7 @@
                 android:layout_gravity="center"
                 android:contentDescription="@string/hs_title"
                 android:src="@drawable/file"
-                app:tint="#FB8C00" />
+                app:tint="@color/accent_exploits" />
         </FrameLayout>
 
         <LinearLayout
@@ -90,7 +90,7 @@
             android:paddingEnd="8dp"
             android:paddingBottom="3dp"
             android:text="@string/hs_kind_handshake"
-            android:textColor="#388E3C"
+            android:textColor="@color/green"
             android:textSize="9sp"
             android:textStyle="bold" />
 

@@ -112,7 +112,7 @@ final class CaptivePortalDialog {
         logView.setTextSize(10);
         logView.setTypeface(android.graphics.Typeface.MONOSPACE);
         logView.setPadding(dp(8), dp(8), dp(8), dp(8));
-        logView.setBackgroundColor(Color.parseColor("#22000000"));
+        logView.setBackgroundColor(Color.parseColor("#04060C"));
         logView.setMaxLines(9);
         logView.setVisibility(android.view.View.GONE);
         LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(

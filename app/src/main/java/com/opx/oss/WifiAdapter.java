@@ -30,10 +30,10 @@ public class WifiAdapter extends RecyclerView.Adapter<WifiAdapter.Holder> {
         void onNetworkClick(Network network);
     }
 
-    private static final int LOCKED_BG = Color.parseColor("#FFD7DA");
-    private static final int LOCKED_FG = Color.parseColor("#B71C1C");
-    private static final int ENHANCED_OPEN_BG = Color.parseColor("#FFF3CD");
-    private static final int ENHANCED_OPEN_FG = Color.parseColor("#8D6E00");
+    private static final int LOCKED_BG = Color.parseColor("#331A24");
+    private static final int LOCKED_FG = Color.parseColor("#FB7185");
+    private static final int ENHANCED_OPEN_BG = Color.parseColor("#33240F");
+    private static final int ENHANCED_OPEN_FG = Color.parseColor("#FBBF24");
 
     /** One row; fed either by the wifi4 engine or by the built-in radio. */
     public static final class Network {

@@ -7,7 +7,7 @@
     android:id="@+id/hs_refresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/light_contrast">
+    android:background="@android:color/transparent">
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -89,7 +89,7 @@
                                 android:layout_gravity="center"
                                 android:contentDescription="@string/hs_title"
                                 android:src="@drawable/key"
-                                app:tint="#FB8C00" />
+                                app:tint="@color/accent_exploits" />
                         </FrameLayout>
 
                         <LinearLayout
@@ -248,7 +248,7 @@
                 android:letterSpacing="0.08"
                 android:text="@string/hs_section_files"
                 android:textAllCaps="true"
-                android:textColor="#AB47BC"
+                android:textColor="@color/accent_local"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -334,7 +334,7 @@
                 android:letterSpacing="0.08"
                 android:text="@string/hs_section_keys"
                 android:textAllCaps="true"
-                android:textColor="#2E7D32"
+                android:textColor="@color/green"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="gone" />

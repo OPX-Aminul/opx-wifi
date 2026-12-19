@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/light_contrast"
+    android:background="@android:color/transparent"
     android:orientation="vertical">
 
     <LinearLayout
@@ -98,7 +98,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="#1E1E1E"
+            app:cardBackgroundColor="@color/console"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
@@ -127,7 +127,7 @@
                     android:fontFamily="monospace"
                     android:lineSpacingExtra="2dp"
                     android:padding="14dp"
-                    android:textColor="#D7DAE0"
+                    android:textColor="@color/log_text"
                     android:textIsSelectable="true"
                     android:textSize="11sp" />
             </LinearLayout>

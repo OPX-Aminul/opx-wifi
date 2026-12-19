@@ -67,9 +67,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
-                    android:backgroundTint="#D2F1E7"
+                    android:backgroundTint="@color/tile_green"
                     android:text="@string/wifi_chip_wps"
-                    android:textColor="#00695C"
+                    android:textColor="@color/green"
                     android:visibility="gone" />
 
                 <TextView
@@ -78,9 +78,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
-                    android:backgroundTint="#FFD7DA"
+                    android:backgroundTint="@color/tile_red"
                     android:text="@string/wifi_chip_lock"
-                    android:textColor="#B71C1C"
+                    android:textColor="@color/red"
                     android:visibility="gone" />
 
                 <TextView

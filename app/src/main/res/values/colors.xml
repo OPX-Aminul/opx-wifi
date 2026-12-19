@@ -1,80 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Stryker's palette, taken from its open-source res/values/colors.xml. -->
-    <color name="dialog_background_color">#FFFFFFFF</color>
-    <color name="stryker_accent">#1565C0</color>
-    <color name="stryker_accent_contrast">#304FFE</color>
-    <color name="stryker_logo_accent">#1565C0</color>
+    <!-- OPX Aurora palette: deep space navy, glass surfaces, violet-to-cyan aurora accent.
+         The app is always in this look (no separate night variant): every name below keeps
+         its old semantic role, so layouts and code that reference it flip together. -->
+    <color name="dialog_background_color">#0D1322</color>
+    <color name="stryker_accent">#7C5CFF</color>
+    <color name="stryker_accent_contrast">#22D3EE</color>
+    <color name="stryker_logo_accent">#22D3EE</color>
 
-    <color name="yellow">#F9A825</color>
-    <color name="red">#C62828</color>
-    <color name="green">#2E7D32</color>
+    <color name="yellow">#FBBF24</color>
+    <color name="red">#FB7185</color>
+    <color name="green">#34D399</color>
 
-    <color name="light_contrast">#FFFFFF</color>
-    <color name="light_lite_contrast">#EDECEC</color>
-    <color name="night_contrast">#404040</color>
-    <color name="night_contrast_2">#1C1C1C</color>
-    <color name="grey">#757575</color>
-    <color name="toolbar_color">#ededed</color>
-    <color name="console">#000000</color>
-    <color name="row_locked">#61757575</color>
+    <color name="light_contrast">#121A2E</color>
+    <color name="light_lite_contrast">#1C2740</color>
+    <color name="night_contrast">#AEBADB</color>
+    <color name="night_contrast_2">#F4F6FF</color>
+    <color name="grey">#8B98B8</color>
+    <color name="toolbar_color">#05070F</color>
+    <color name="console">#04060C</color>
+    <color name="row_locked">#618B98B8</color>
 
-    <!-- Intro install slide: the progress track and the install-log palette. -->
-    <color name="log_text">#E6E6E6</color>
-    <color name="log_ok">#66BB6A</color>
-    <color name="log_warn">#FFCA28</color>
-    <color name="log_err">#EF5350</color>
-    <color name="log_cmd">#64B5F6</color>
-    <color name="log_step">#82B1FF</color>
-    <color name="log_info">#9E9E9E</color>
+    <!-- Log palette on the aurora console. -->
+    <color name="log_text">#D7DEEF</color>
+    <color name="log_ok">#34D399</color>
+    <color name="log_warn">#FBBF24</color>
+    <color name="log_err">#FB7185</color>
+    <color name="log_cmd">#22D3EE</color>
+    <color name="log_step">#7C5CFF</color>
+    <color name="log_info">#8B98B8</color>
 
-    <color name="icon_tile_neutral">#E9EBEE</color>
-    <color name="tile_blue">#E3F2FD</color>
-    <color name="tile_cyan">#E0F7FA</color>
-    <color name="tile_green">#E8F5E9</color>
-    <color name="tile_indigo">#E8EAF6</color>
-    <color name="tile_orange">#FFF3E0</color>
-    <color name="tile_pink">#FCE4EC</color>
-    <color name="tile_purple">#F3E5F5</color>
-    <color name="tile_red">#FFEBEE</color>
-    <color name="tile_teal">#E0F2F1</color>
+    <color name="icon_tile_neutral">#1B2438</color>
+    <color name="tile_blue">#16294D</color>
+    <color name="tile_cyan">#0C2E3B</color>
+    <color name="tile_green">#0E2E26</color>
+    <color name="tile_indigo">#1B2247</color>
+    <color name="tile_orange">#33240F</color>
+    <color name="tile_pink">#331A2A</color>
+    <color name="tile_purple">#241A45</color>
+    <color name="tile_red">#331A24</color>
+    <color name="tile_teal">#0B2B2C</color>
 
-    <!-- The rest of Stryker's palette, so every icon, tile, gradient and animation it ships
-         resolves to the same colour it does in the reference app. -->
-    <color name="welcome_ink">#3B82F6</color>
-    <color name="welcome_line_1">#A6C8FF</color>
-    <color name="welcome_line_2">#4A90E2</color>
-    <color name="welcome_line_3">#FFFFFF</color>
-    <color name="welcome_logo_tile">#EAF1FB</color>
-    <color name="welcome_logo_stroke">#D3E2F7</color>
-    <color name="thanks_text">#0B2B45</color>
-    <color name="thanks_text_dim">#42708F</color>
-    <color name="thanks_chip_fill">#14000000</color>
-    <color name="thanks_chip_stroke">#22105A8C</color>
-    <color name="dash_surface">#F4F4F7</color>
-    <color name="dash_surface_high">#EAEAEF</color>
-    <color name="dash_secondary">#757575</color>
-    <color name="accent_router">#2E7D32</color>
-    <color name="accent_nuclei">#3949AB</color>
-    <color name="accent_exploits">#EF6C00</color>
-    <color name="accent_metasploit">#C62828</color>
-    <color name="accent_vm">#1E88E5</color>
-    <color name="accent_chroot">#2E7D32</color>
-    <color name="accent_geomac">#00838F</color>
-    <color name="local_circle">#ffffff</color>
-    <color name="device_img">#757575</color>
-    <color name="itemcolor">#DBF3FD</color>
-    <color name="toolbar_darkness_color">#fff</color>
+    <color name="welcome_ink">#22D3EE</color>
+    <color name="welcome_line_1">#7C5CFF</color>
+    <color name="welcome_line_2">#22D3EE</color>
+    <color name="welcome_line_3">#F4F6FF</color>
+    <color name="welcome_logo_tile">#131C33</color>
+    <color name="welcome_logo_stroke">#2A3A5E</color>
+    <color name="thanks_text">#F4F6FF</color>
+    <color name="thanks_text_dim">#9AA6C3</color>
+    <color name="thanks_chip_fill">#147C5CFF</color>
+    <color name="thanks_chip_stroke">#337C5CFF</color>
+    <color name="dash_surface">#05070F</color>
+    <color name="dash_surface_high">#121A2E</color>
+    <color name="dash_secondary">#8B98B8</color>
+    <color name="accent_router">#34D399</color>
+    <color name="accent_nuclei">#818CF8</color>
+    <color name="accent_exploits">#FB923C</color>
+    <color name="accent_metasploit">#FB7185</color>
+    <color name="accent_vm">#22D3EE</color>
+    <color name="accent_chroot">#34D399</color>
+    <color name="accent_geomac">#2DD4BF</color>
+    <color name="local_circle">#121A2E</color>
+    <color name="device_img">#8B98B8</color>
+    <color name="itemcolor">#131C33</color>
+    <color name="toolbar_darkness_color">#05070F</color>
 
-    <color name="accent_wifi">#1565C0</color>
-    <color name="accent_local">#AB47BC</color>
-    <color name="accent_handshakes">#00897B</color>
-    <color name="accent_utilities">#5E35B1</color>
-    <color name="status_booting">#F9A825</color>
-    <color name="status_offline">#9E9E9E</color>
+    <color name="accent_wifi">#7C5CFF</color>
+    <color name="accent_local">#E879F9</color>
+    <color name="accent_handshakes">#2DD4BF</color>
+    <color name="accent_utilities">#A78BFF</color>
+    <color name="status_booting">#FBBF24</color>
+    <color name="status_offline">#8B98B8</color>
 
-    <!-- OPX aliases: old names now resolve to the Stryker palette, so no screen can
-         fall back to the previous dark theme. -->
+    <!-- OPX aliases resolve into the aurora palette above. -->
     <color name="opx_bg">@color/light_contrast</color>
     <color name="opx_surface">@color/light_contrast</color>
     <color name="opx_surface_alt">@color/light_lite_contrast</color>
@@ -85,18 +84,15 @@
     <color name="opx_muted">@color/grey</color>
     <color name="opx_green">@color/green</color>
 
+    <color name="intro_ink">#22D3EE</color>
+    <color name="intro_line_1">#7C5CFF</color>
+    <color name="intro_line_2">#22D3EE</color>
+    <color name="intro_line_3">#F4F6FF</color>
+    <color name="intro_chip_bg">#1F7C5CFF</color>
+    <color name="intro_dot">#33FFFFFF</color>
+    <color name="intro_dot_active">#22D3EE</color>
+    <color name="intro_surface">#F20D1322</color>
+    <color name="intro_outline">#337C5CFF</color>
 
-    <!-- Intro screen, light theme. values-night overrides these; lint requires every color that
-         exists in a qualified folder to have a base declaration, or a non-night device crashes. -->
-    <color name="intro_ink">#0B1220</color>
-    <color name="intro_line_1">#1565C0</color>
-    <color name="intro_line_2">#304FFE</color>
-    <color name="intro_line_3">#0B1220</color>
-    <color name="intro_chip_bg">#0D1565C0</color>
-    <color name="intro_dot">#33000000</color>
-    <color name="intro_dot_active">#1565C0</color>
-    <color name="intro_surface">#E6FFFFFF</color>
-    <color name="intro_outline">#331565C0</color>
-
-    <color name="ic_launcher_background">#1565C0</color>
+    <color name="ic_launcher_background">#0B0F1E</color>
 </resources>

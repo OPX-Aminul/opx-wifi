@@ -8,7 +8,7 @@
     android:layout_height="wrap_content"
     android:layout_margin="12dp"
     app:cardBackgroundColor="@color/light_contrast"
-    app:cardCornerRadius="22dp"
+    app:cardCornerRadius="28dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/light_lite_contrast"
     app:strokeWidth="1dp">
@@ -17,6 +17,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
+
+        <!-- Aurora accent bar across the top of the monitor sheet. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:background="@drawable/bg_aurora_hero" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -74,7 +80,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/chip_pill_bg"
-                android:backgroundTint="#E8F5E9"
+                android:backgroundTint="@color/tile_green"
                 android:paddingStart="8dp"
                 android:paddingTop="3dp"
                 android:paddingEnd="8dp"
@@ -347,7 +353,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:padding="10dp"
-                    android:textColor="#D7DAE0"
+                    android:textColor="@color/log_text"
                     android:textIsSelectable="true"
                     android:textSize="10sp" />
             </ScrollView>

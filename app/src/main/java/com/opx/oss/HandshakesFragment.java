@@ -261,7 +261,7 @@ public class HandshakesFragment extends Fragment
             row.setText(String.format(Locale.US, "%s  ·  %s\n%s  ·  %s",
                     ssid == null || ssid.isEmpty() ? "—" : ssid, label,
                     bssid == null ? "" : bssid.toUpperCase(Locale.US), shown));
-            row.setTextColor(Color.parseColor("#2E7D32"));
+            row.setTextColor(Color.parseColor("#34D399"));
             row.setTextSize(12);
             row.setPadding(dp(14), dp(10), dp(14), dp(10));
             String copyValue = value.isEmpty() ? pin : value;
@@ -271,7 +271,7 @@ public class HandshakesFragment extends Fragment
             keysList.addView(row);
             if (i < count - 1) {
                 View divider = new View(requireContext());
-                divider.setBackgroundColor(Color.parseColor("#22000000"));
+                divider.setBackgroundColor(Color.parseColor("#263457"));
                 keysList.addView(divider, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
             }

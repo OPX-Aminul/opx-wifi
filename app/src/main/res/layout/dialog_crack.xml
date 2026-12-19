@@ -8,7 +8,7 @@
     android:layout_height="wrap_content"
     android:layout_margin="14dp"
     app:cardBackgroundColor="@color/light_contrast"
-    app:cardCornerRadius="22dp"
+    app:cardCornerRadius="28dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/light_lite_contrast"
     app:strokeWidth="1dp">
@@ -23,6 +23,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
+
+            <!-- Aurora accent bar across the top of the crack sheet. -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:background="@drawable/bg_aurora_hero" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -45,7 +51,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/hc_title"
                         android:src="@drawable/key"
-                        app:tint="#C62828" />
+                        app:tint="@color/red" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -114,7 +120,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/itemcolor"
-                    app:cardCornerRadius="14dp"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -168,7 +174,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/itemcolor"
-                    app:cardCornerRadius="14dp"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -222,7 +228,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/itemcolor"
-                    app:cardCornerRadius="14dp"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -425,7 +431,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 app:cardBackgroundColor="@color/light_contrast"
-                app:cardCornerRadius="14dp"
+                app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/light_lite_contrast"
                 app:strokeWidth="1dp">
@@ -500,8 +506,8 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginEnd="16dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="#0F0F0F"
-                app:cardCornerRadius="14dp"
+                app:cardBackgroundColor="@color/console"
+                app:cardCornerRadius="18dp"
                 app:cardElevation="0dp">
 
                 <LinearLayout
@@ -515,7 +521,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
-                        android:textColor="#7CFC9B"
+                        android:textColor="@color/log_ok"
                         android:textIsSelectable="true"
                         android:textSize="11sp" />
 

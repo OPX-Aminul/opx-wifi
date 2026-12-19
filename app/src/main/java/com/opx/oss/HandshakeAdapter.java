@@ -126,14 +126,14 @@ final class HandshakeAdapter extends RecyclerView.Adapter<HandshakeAdapter.Holde
         String mac = bssid == null || bssid.isEmpty() ? "" : bssid.toUpperCase(Locale.US);
         if (key.isEmpty()) {
             holder.progress.setText(mac.isEmpty() ? size : size + "  ·  " + mac);
-            holder.progress.setTextColor(Color.parseColor("#9E9E9E"));
+            holder.progress.setTextColor(Color.parseColor("#8B98B8"));
             holder.pill.setText(pmkid ? R.string.hs_kind_pmkid : R.string.hs_kind_handshake);
             holder.pill.setTextColor(Color.parseColor(pmkid ? "#0277BD" : "#2E7D32"));
         } else {
             holder.progress.setText(context.getString(R.string.hs_password, key));
-            holder.progress.setTextColor(Color.parseColor("#388E3C"));
+            holder.progress.setTextColor(Color.parseColor("#34D399"));
             holder.pill.setText(R.string.hs_state_cracked);
-            holder.pill.setTextColor(Color.parseColor("#388E3C"));
+            holder.pill.setTextColor(Color.parseColor("#34D399"));
         }
         holder.pill.setVisibility(View.VISIBLE);
 
