@@ -3,6 +3,7 @@ package com.opx.oss;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -34,6 +35,15 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
     private View rowCredentials;
     private View rowAbout;
     private View rowSettings;
+
+    // Bottom navigation, parallel to BOTTOM_DESTINATIONS.
+    private ImageView[] bottomIcons;
+    private TextView[] bottomLabels;
+    private View[] bottomIndicators;
+    private static final int[] BOTTOM_DESTINATIONS = {
+            R.id.nav_home, R.id.nav_wifi, R.id.nav_handshakes,
+            R.id.nav_credentials, R.id.nav_logs
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,6 +95,8 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         rowAbout.setOnClickListener(v -> open(R.id.nav_about));
         rowSettings.setOnClickListener(v -> open(R.id.nav_settings));
 
+        setupBottomNav();
+
         requestRuntimePermissions();
 
         // The engine ships inside the APK, so the service starts on every launch: there is no
@@ -131,6 +143,55 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         title.setText(titleRes);
     }
 
+    /** Wires the Aurora bottom bar to the same destinations as the drawer rows. */
+    private void setupBottomNav() {
+        int[] itemIds = {R.id.navbtn_home, R.id.navbtn_wifi, R.id.navbtn_handshakes,
+                R.id.navbtn_credentials, R.id.navbtn_logs};
+        int[] icons = {R.drawable.home, R.drawable.wifi, R.drawable.handshake_interface,
+                R.drawable.key, R.drawable.terminal};
+        int[] labels = {R.string.nav_home, R.string.nav_wifi, R.string.nav_handshakes,
+                R.string.nav_credentials, R.string.nav_logs};
+        bottomIcons = new ImageView[itemIds.length];
+        bottomLabels = new TextView[itemIds.length];
+        bottomIndicators = new View[itemIds.length];
+        for (int i = 0; i < itemIds.length; i++) {
+            View item = findViewById(itemIds[i]);
+            if (item == null) continue;
+            ImageView icon = item.findViewById(R.id.nav_icon);
+            TextView label = item.findViewById(R.id.nav_label);
+            icon.setImageResource(icons[i]);
+            icon.setContentDescription(getString(labels[i]));
+            label.setText(labels[i]);
+            bottomIcons[i] = icon;
+            bottomLabels[i] = label;
+            bottomIndicators[i] = item.findViewById(R.id.nav_indicator);
+            final int destination = BOTTOM_DESTINATIONS[i];
+            item.setOnClickListener(v -> open(destination));
+        }
+        updateBottomNav(currentItem);
+    }
+
+    /** Highlights the bottom-bar destination matching the visible screen. */
+    private void updateBottomNav(int itemId) {
+        if (bottomIcons == null) return;
+        int active = ContextCompat.getColor(this, R.color.stryker_accent);
+        int idle = ContextCompat.getColor(this, R.color.grey);
+        for (int i = 0; i < BOTTOM_DESTINATIONS.length; i++) {
+            boolean selected = BOTTOM_DESTINATIONS[i] == itemId;
+            if (bottomIcons[i] != null) {
+                bottomIcons[i].setColorFilter(selected ? active : idle);
+            }
+            if (bottomLabels[i] != null) {
+                bottomLabels[i].setTextColor(selected ? active : idle);
+                bottomLabels[i].setTypeface(selected ? Typeface.DEFAULT_BOLD
+                        : Typeface.DEFAULT);
+            }
+            if (bottomIndicators[i] != null) {
+                bottomIndicators[i].setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+            }
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -141,6 +202,7 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         // permission, this is where the prompt appears — no WiFi screen needed.
         UsbAutoConnect.resume(this);
         applyRuntimeState();
+        updateBottomNav(currentItem);
     }
 
     @Override
@@ -174,10 +236,12 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
     /** Opens one destination; also used by the Home tiles. */
     void open(int itemId) {
         if (itemId == currentItem) {
+            updateBottomNav(itemId);
             drawer.closeDrawer(GravityCompat.START);
             return;
         }
         currentItem = itemId;
+        updateBottomNav(itemId);
         Fragment target;
         if (itemId == R.id.nav_logs) {
             target = new LogsFragment();

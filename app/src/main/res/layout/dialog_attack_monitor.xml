@@ -369,36 +369,39 @@
             android:paddingEnd="18dp"
             android:paddingBottom="14dp">
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/attack_primary"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
                 android:layout_marginEnd="8dp"
+                android:layout_weight="1"
                 android:backgroundTint="@color/green"
-                android:textColor="@color/light_contrast"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
                 android:visibility="gone"
-                app:cornerRadius="14dp"
+                app:cornerRadius="18dp"
                 app:iconGravity="textStart"
                 app:iconSize="18dp"
-                app:iconTint="@color/light_contrast" />
+                app:iconTint="@android:color/white" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/attack_stop"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
                 android:backgroundTint="@color/red"
                 android:text="@string/wifi_attack_stop"
-                android:textColor="@color/light_contrast"
-                app:cornerRadius="14dp"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:cornerRadius="18dp"
                 app:icon="@drawable/stop"
                 app:iconGravity="textStart"
                 app:iconSize="18dp"
-                app:iconTint="@color/light_contrast" />
+                app:iconTint="@android:color/white" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

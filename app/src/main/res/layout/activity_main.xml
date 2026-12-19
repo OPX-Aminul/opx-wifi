@@ -61,6 +61,44 @@
             android:layout_weight="1"
             android:background="@android:color/transparent" />
 
+        <!-- Aurora bottom navigation: the five everyday destinations, always one tap away.
+             The drawer remains for Settings and About. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/light_lite_contrast" />
+
+        <LinearLayout
+            android:id="@+id/bottom_nav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/toolbar_color"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <include
+                android:id="@+id/navbtn_home"
+                layout="@layout/bottom_nav_item" />
+
+            <include
+                android:id="@+id/navbtn_wifi"
+                layout="@layout/bottom_nav_item" />
+
+            <include
+                android:id="@+id/navbtn_handshakes"
+                layout="@layout/bottom_nav_item" />
+
+            <include
+                android:id="@+id/navbtn_credentials"
+                layout="@layout/bottom_nav_item" />
+
+            <include
+                android:id="@+id/navbtn_logs"
+                layout="@layout/bottom_nav_item" />
+        </LinearLayout>
+
     </LinearLayout>
 
     <include

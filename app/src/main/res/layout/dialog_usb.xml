@@ -84,12 +84,14 @@
                 android:layout_height="wrap_content"
                 android:backgroundTint="@color/stryker_accent"
                 android:text="@string/wifi_usb_grant"
-                android:textColor="@color/light_contrast"
-                app:cornerRadius="14dp"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textStyle="bold"
+                app:cornerRadius="18dp"
                 app:icon="@drawable/add"
                 app:iconGravity="textStart"
                 app:iconSize="18dp"
-                app:iconTint="@color/light_contrast" />
+                app:iconTint="@android:color/white" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
