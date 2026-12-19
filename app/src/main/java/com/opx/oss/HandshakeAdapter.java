@@ -1,7 +1,5 @@
 package com.opx.oss;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.view.LayoutInflater;
@@ -166,12 +164,8 @@ final class HandshakeAdapter extends RecyclerView.Adapter<HandshakeAdapter.Holde
     }
 
     private static void copy(Context context, String text) {
-        ClipboardManager clipboard = (ClipboardManager) context
-                .getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS", text));
-            Toast.makeText(context, R.string.hs_password_copied, Toast.LENGTH_SHORT).show();
-        }
+        SensitiveClipboard.copy(context, "OPX OSS", text);
+        Toast.makeText(context, R.string.hs_password_copied, Toast.LENGTH_SHORT).show();
     }
 
     private static String humanSize(long bytes) {

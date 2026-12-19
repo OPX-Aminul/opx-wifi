@@ -11,9 +11,12 @@ android {
         applicationId "com.opx.oss"
         // Android 6.0 and up, 32- and 64-bit ABIs alike.
         minSdk 24  // Chaquopy 17 (embedded CPython) requires API 24+
-        // Kept at 28 so the shared-storage export folder stays an ordinary runtime permission;
-        // the engine itself runs in this process and never executes a file.
-        targetSdk 28
+        // Android 14 behaviour: mandatory receiver exported flags, typed foreground
+        // services, runtime notification permission, scoped storage. Exports live in the
+        // app-specific external folder, so no storage permission is needed any more.
+        // Not 35 yet: target 35 enforces 16 KB native page alignment on Android 15
+        // devices, and the vendored libusb build has not been rebuilt for that.
+        targetSdk 34
         // Android only installs a build over an existing app whose versionCode is higher, so CI
         // derives it from the workflow run number. A hand-edited constant meant two builds of
         // the same version could not replace each other.
@@ -65,10 +68,8 @@ android {
         viewBinding false
     }
 
-    lint {
-        // The target SDK is pinned at 28 on purpose (runtime exec permissions), so the
-        // "expired target SDK" check would otherwise fail every release build.
-        disable 'ExpiredTargetSdkVersion'
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 
     packaging {
@@ -87,7 +88,7 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     // Stryker's Lottie animations (wifi_scan, usb_stick, settings_gears, router, connection).
     implementation 'com.airbnb.android:lottie:6.7.1'
-    // Untars the packaged userland payloads (the archive ships tar.gz trees, not zips).
+    testImplementation 'junit:junit:4.13.2'
 }
 
 // ---------------------------------------------------------------------------------------------

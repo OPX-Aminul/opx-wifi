@@ -10,6 +10,7 @@ captures/
 .cxx/
 *.keystore
 *.jks
+*.p12
 !app/testkey.jks
 
 # Python byte-code from the packaging scripts

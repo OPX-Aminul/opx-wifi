@@ -1,7 +1,5 @@
 package com.opx.oss;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -86,12 +84,8 @@ public class LogsFragment extends Fragment {
             Snackbar.make(requireView(), R.string.logs_empty, Snackbar.LENGTH_SHORT).show();
             return;
         }
-        ClipboardManager clipboard = (ClipboardManager) requireContext()
-                .getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS logs", text));
-            Snackbar.make(requireView(), R.string.logs_copied, Snackbar.LENGTH_SHORT).show();
-        }
+        SensitiveClipboard.copy(requireContext(), "OPX OSS logs", text);
+        Snackbar.make(requireView(), R.string.logs_copied, Snackbar.LENGTH_SHORT).show();
     }
 
     private void share() {

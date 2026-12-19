@@ -35,7 +35,31 @@ public final class AppLog {
 
     private static final String PREFS = "opx-settings";
     private static final String KEY_LEVEL = "log_level";
-    private static final int DEFAULT_LEVEL = LEVEL_VERBOSE;
+    // INFO by default: VERBOSE streams every engine command/event (which can carry a
+    // recovered key) into the persistent log file and logcat. Opt in from Settings.
+    private static final int DEFAULT_LEVEL = LEVEL_INFO;
+
+    /** JSON string values under secret-bearing keys, e.g. {@code "psk":"hunter2"}. */
+    private static final java.util.regex.Pattern JSON_SECRET = java.util.regex.Pattern.compile(
+            "(?i)(\"[^\"]*(?:psk|passphrase|password|passwd|pwd|pin|secret|pmk|token|credential)[^\"]*\""
+                    + "\\s*:\\s*\")[^\"]*\"");
+    /** JSON numeric values under secret-bearing keys, e.g. {@code "pin":12345670}. */
+    private static final java.util.regex.Pattern JSON_SECRET_NUM = java.util.regex.Pattern.compile(
+            "(?i)(\"[^\"]*(?:psk|passphrase|password|passwd|pwd|pin|secret|pmk|token|credential)[^\"]*\""
+                    + "\\s*:\\s*)-?\\d+");
+    /** Flat {@code key=value} / {@code key: value} forms in free-text log lines. */
+    private static final java.util.regex.Pattern FLAT_SECRET = java.util.regex.Pattern.compile(
+            "(?i)\\b(psk|passphrase|password|passwd|pwd|wps_pin|pin|secret|pmk|token|credential)"
+                    + "(\\s*[:=]\\s*)(\\S+)");
+
+    /** Replaces secret values with {@code ***} so logs are safe to copy and share. */
+    static String redact(String message) {
+        if (message == null) return "";
+        String out = JSON_SECRET.matcher(message).replaceAll("$1***\"");
+        out = JSON_SECRET_NUM.matcher(out).replaceAll("$1***");
+        out = FLAT_SECRET.matcher(out).replaceAll("$1$2***");
+        return out;
+    }
 
     private static volatile int level = DEFAULT_LEVEL;
 
@@ -50,13 +74,19 @@ public final class AppLog {
 
     /** One line: time, tag, message. Truncated to 400 chars so the buffer stays small. */
     public static void log(String tag, String message) {
+        logInternal(tag, message, false);
+    }
+
+    private static void logInternal(String tag, String message, boolean forceLogcat) {
         if (message == null) message = "";
-        String line = time() + " [" + tag + "] " + truncate(message.trim(), 400);
+        String line = time() + " [" + tag + "] " + truncate(redact(message.trim()), 400);
         synchronized (LOCK) {
             ENTRIES.addLast(line);
             while (ENTRIES.size() > MAX_ENTRIES) ENTRIES.removeFirst();
         }
-        Log.d(TAG, line);
+        // Logcat is world-readable to debugging tools on an unlocked device: only the
+        // raw VERBOSE stream (and explicit errors) go there, never the INFO stream.
+        if (forceLogcat || level >= LEVEL_VERBOSE) Log.d(TAG, line);
         appendToFile(line);
     }
 
@@ -74,7 +104,7 @@ public final class AppLog {
 
     /** A failure: always kept, whatever the level is. */
     public static void error(String tag, Throwable throwable) {
-        if (throwable != null) log(tag, String.valueOf(throwable));
+        if (throwable != null) logInternal(tag, String.valueOf(throwable), true);
     }
 
     /** Reads the saved level; called once from {@link OpxApp#onCreate()}. */

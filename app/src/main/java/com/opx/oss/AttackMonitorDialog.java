@@ -1,8 +1,6 @@
 package com.opx.oss;
 
 import android.app.Dialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
@@ -14,6 +12,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -80,6 +79,8 @@ final class AttackMonitorDialog {
         dialog.setContentView(content);
         Window window = dialog.getWindow();
         if (window != null) {
+            // The monitor can surface a recovered secret: keep it out of screenshots.
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setLayout(LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -126,21 +127,12 @@ final class AttackMonitorDialog {
         tabProgress.setOnClickListener(v -> showTab(true));
         tabTerminal.setOnClickListener(v -> showTab(false));
         content.findViewById(R.id.attack_console_copy).setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) context
-                    .getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS", log.toString()));
-            }
+            SensitiveClipboard.copy(context, "OPX OSS", log.toString());
         });
         content.findViewById(R.id.attack_secret_copy).setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) context
-                    .getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS",
-                        secretValue.getText().toString()));
-                android.widget.Toast.makeText(context, R.string.wifi_attack_secret_copied,
-                        android.widget.Toast.LENGTH_SHORT).show();
-            }
+            SensitiveClipboard.copy(context, "OPX OSS", secretValue.getText().toString());
+            android.widget.Toast.makeText(context, R.string.wifi_attack_secret_copied,
+                    android.widget.Toast.LENGTH_SHORT).show();
         });
 
         stop.setOnClickListener(v -> {

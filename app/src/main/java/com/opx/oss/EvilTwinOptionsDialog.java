@@ -8,6 +8,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
@@ -249,6 +250,7 @@ final class EvilTwinOptionsDialog {
         card.addView(body);
         dialog.setContentView(card);
         if (dialog.getWindow() != null) {
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -549,7 +551,7 @@ final class EvilTwinOptionsDialog {
     }
 
     private static String randomBssid() {
-        java.util.Random random = new java.util.Random();
+        java.security.SecureRandom random = new java.security.SecureRandom();
         StringBuilder text = new StringBuilder("02");
         for (int i = 0; i < 5; i++) {
             text.append(String.format(Locale.US, ":%02x", random.nextInt(256)));

@@ -1,14 +1,13 @@
 package com.opx.oss;
 
 import android.app.Dialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -134,14 +133,11 @@ final class CaptivePortalDialog {
         copyLog.setTextColor(ContextCompat.getColor(context, R.color.grey));
         copyLog.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
         copyLog.setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) context
-                    .getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard == null) return;
             String text = logText();
             if (!status.getText().toString().isEmpty()) {
                 text = status.getText().toString() + "\n" + text;
             }
-            clipboard.setPrimaryClip(ClipData.newPlainText("OPX AP log", text));
+            SensitiveClipboard.copy(context, "OPX AP log", text);
             status.setText(R.string.portal_ap_log_copied);
         });
         actions.addView(copyLog);
@@ -166,6 +162,7 @@ final class CaptivePortalDialog {
         card.addView(body);
         dialog.setContentView(card);
         if (dialog.getWindow() != null) {
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);

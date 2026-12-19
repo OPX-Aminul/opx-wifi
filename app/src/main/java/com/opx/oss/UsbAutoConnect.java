@@ -52,8 +52,10 @@ public final class UsbAutoConnect {
             filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
             filter.addAction(ACTION_PERMISSION);
             try {
+                // NOT_EXPORTED still receives the system's USB attach/detach broadcasts
+                // and this app's own permission answers, but no other app can spoof them.
                 ContextCompat.registerReceiver(app, new Receiver(), filter,
-                        ContextCompat.RECEIVER_EXPORTED);
+                        ContextCompat.RECEIVER_NOT_EXPORTED);
                 registered = true;
             } catch (RuntimeException e) {
                 AppLog.error("UsbAutoConnect", e);

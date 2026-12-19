@@ -135,7 +135,7 @@
     <string name="settings_restart_body">Stops the engine process and starts a fresh one</string>
     <string name="settings_restarted">Restarting the engine…</string>
     <string name="settings_storage">Storage access</string>
-    <string name="settings_storage_body">Exports captures to shared storage</string>
+    <string name="settings_storage_body">Exports captures to the app folder on this device</string>
     <string name="settings_storage_granted">Granted</string>
     <string name="settings_storage_missing">Not granted</string>
     <string name="settings_storage_ready">Storage links rebuilt</string>

@@ -1,10 +1,7 @@
 package com.opx.oss;
 
-import android.Manifest;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Environment;
 
 import java.io.File;
 import java.util.Locale;
@@ -52,29 +49,28 @@ public final class OpxRuntime {
         return true;
     }
 
-    /** True when the app may write to shared storage, which is where exports go by default. */
-    public static boolean hasStoragePermission(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return true;
-        return context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                == PackageManager.PERMISSION_GRANTED;
+    /**
+     * Where captures are exported: the app-specific external folder. Under scoped storage
+     * it needs no permission, and no other app can read it without one.
+     */
+    public static File exportDir(Context context) {
+        File base = context.getExternalFilesDir(null);
+        if (base == null) base = context.getFilesDir();
+        return new File(base, "OPX");
+    }
+
+    /** True when the export folder is usable. No runtime permission is involved any more. */
+    public static boolean storageReady(Context context) {
+        File exports = exportDir(context);
+        return exports.isDirectory() || exports.mkdirs();
     }
 
     /** Create the directories the engine writes into; safe to call on every start. */
     public static void setupStorage(Context context) {
         File[] dirs = {prefixDir(context), homeDir(context), tmpDir(context),
-                new File(context.getCacheDir(), "captures")};
+                new File(context.getCacheDir(), "captures"), exportDir(context)};
         for (File dir : dirs) {
             if (!dir.isDirectory()) dir.mkdirs();
         }
-        // Keep the shared-storage export folder ready when the permission is there.
-        if (hasStoragePermission(context)) {
-            File exports = new File(Environment.getExternalStorageDirectory(), "OPX");
-            if (!exports.isDirectory()) exports.mkdirs();
-        }
-    }
-
-    /** Where a capture is written when the user asks for it in shared storage. */
-    public static File exportDir() {
-        return new File(Environment.getExternalStorageDirectory(), "OPX");
     }
 }

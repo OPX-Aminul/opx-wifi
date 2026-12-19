@@ -2,9 +2,9 @@ package com.opx.oss.engine.portal;
 
 import com.opx.oss.AppLog;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -31,6 +31,7 @@ public final class PortalServer {
     }
 
     private static final int MAX_REQUEST = 8192;
+    private static final int MAX_HEAD = 8192;
 
     private final int port;
     private final String title;
@@ -90,9 +91,22 @@ public final class PortalServer {
 
     private void serve(ServerSocket socket) {
         while (running.get() && !socket.isClosed()) {
-            try (Socket client = socket.accept()) {
-                client.setSoTimeout(4000);
-                handle(client);
+            try {
+                Socket client = socket.accept();
+                // One thread per client: a single slow or stalled client must not
+                // starve every other captive-portal probe behind it.
+                Thread thread = new Thread(() -> {
+                    try (Socket open = client) {
+                        open.setSoTimeout(4000);
+                        handle(open);
+                    } catch (IOException e) {
+                        if (running.get()) {
+                            AppLog.info("OpxPortal", "client failed: " + e.getMessage());
+                        }
+                    }
+                }, "opx-portal-client");
+                thread.setDaemon(true);
+                thread.start();
             } catch (IOException e) {
                 if (running.get()) AppLog.info("OpxPortal", "accept failed: " + e.getMessage());
             }
@@ -101,32 +115,19 @@ public final class PortalServer {
 
     private void handle(Socket client) {
         try {
-            BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
-            String request = reader.readLine();
-            if (request == null) return;
-            int length = 0;
-            String line;
-            while ((line = reader.readLine()) != null && !line.isEmpty()) {
-                int colon = line.indexOf(':');
-                if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("Content-Length")) {
-                    try {
-                        length = Integer.parseInt(line.substring(colon + 1).trim());
-                    } catch (NumberFormatException ignored) {
-                        length = 0;
-                    }
-                }
-            }
+            byte[] raw = readRequest(client.getInputStream());
+            if (raw.length == 0) return;
+            int headEnd = headerEnd(raw);
+            int headLength = headEnd < 0 ? raw.length : headEnd;
+            String head = new String(raw, 0, headLength, StandardCharsets.ISO_8859_1);
+            String[] lines = head.split("\r\n|\n");
+            String request = lines.length > 0 ? lines[0] : "";
+            if (request.isEmpty()) return;
+            int length = contentLength(lines);
             String body = "";
-            if (length > 0 && length <= MAX_REQUEST) {
-                char[] buffer = new char[length];
-                int read = 0;
-                while (read < length) {
-                    int got = reader.read(buffer, read, length - read);
-                    if (got < 0) break;
-                    read += got;
-                }
-                body = new String(buffer, 0, read);
+            if (headEnd >= 0 && length > 0) {
+                int available = Math.min(length, raw.length - headEnd);
+                body = new String(raw, headEnd, available, StandardCharsets.UTF_8);
             }
 
             boolean post = request.startsWith("POST");
@@ -134,10 +135,65 @@ public final class PortalServer {
                 Map<String, String> fields = parse(body);
                 if (!fields.isEmpty()) listener.onSubmission(fields);
             }
-            respond(client, post ? 200 : 200, page(post && !body.isEmpty()));
+            respond(client, 200, page(post && !body.isEmpty()));
         } catch (Exception e) {
             AppLog.info("OpxPortal", "request failed: " + e.getMessage());
         }
+    }
+
+    /**
+     * Reads one request with hard bounds: header and body are each capped, so a client
+     * streaming an endless header line is dropped instead of growing memory without limit.
+     */
+    private static byte[] readRequest(InputStream in) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream(1024);
+        byte[] chunk = new byte[1024];
+        int declared = -1;
+        while (buffer.size() <= MAX_HEAD + MAX_REQUEST) {
+            int got = in.read(chunk);
+            if (got < 0) break;
+            buffer.write(chunk, 0, got);
+            byte[] soFar = buffer.toByteArray();
+            int headEnd = headerEnd(soFar);
+            if (headEnd >= 0) {
+                if (declared < 0) {
+                    String head = new String(soFar, 0, headEnd, StandardCharsets.ISO_8859_1);
+                    declared = contentLength(head.split("\r\n|\n"));
+                }
+                if (declared <= 0 || soFar.length >= headEnd + declared) break;
+            }
+        }
+        return buffer.toByteArray();
+    }
+
+    /** Index just past the blank line that ends the header block, or -1 when not seen yet. */
+    private static int headerEnd(byte[] bytes) {
+        for (int i = 0; i + 3 < bytes.length; i++) {
+            if (bytes[i] == '\r' && bytes[i + 1] == '\n'
+                    && bytes[i + 2] == '\r' && bytes[i + 3] == '\n') {
+                return i + 4;
+            }
+        }
+        for (int i = 0; i + 1 < bytes.length; i++) {
+            if (bytes[i] == '\n' && bytes[i + 1] == '\n') return i + 2;
+        }
+        return -1;
+    }
+
+    /** Declared body length, clamped to what we are willing to read. */
+    private static int contentLength(String[] lines) {
+        for (String line : lines) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("Content-Length")) {
+                try {
+                    int length = Integer.parseInt(line.substring(colon + 1).trim());
+                    return Math.max(0, Math.min(length, MAX_REQUEST));
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
     }
 
     private void respond(Socket client, int status, String html) throws IOException {

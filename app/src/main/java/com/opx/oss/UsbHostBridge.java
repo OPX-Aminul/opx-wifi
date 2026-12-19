@@ -371,7 +371,13 @@ public final class UsbHostBridge {
                 answered.countDown();
             }
         };
-        context.registerReceiver(receiver, new IntentFilter(ACTION_PERMISSION));
+        IntentFilter permissionFilter = new IntentFilter(ACTION_PERMISSION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, permissionFilter,
+                    Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            context.registerReceiver(receiver, permissionFilter);
+        }
         try {
             // Android fills the answer into this PendingIntent's extras (EXTRA_DEVICE and
             // EXTRA_PERMISSION_GRANTED); an immutable intent cannot receive those fill-ins,

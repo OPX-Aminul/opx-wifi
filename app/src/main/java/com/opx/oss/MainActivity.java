@@ -1,12 +1,17 @@
 package com.opx.oss;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
@@ -80,11 +85,43 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         rowAbout.setOnClickListener(v -> open(R.id.nav_about));
         rowSettings.setOnClickListener(v -> open(R.id.nav_settings));
 
+        requestRuntimePermissions();
+
         // The engine ships inside the APK, so the service starts on every launch: there is no
         // runtime to download and no intro gate to wait behind.
         OpxService.start(this);
 
         if (savedInstanceState == null) open(R.id.nav_home);
+    }
+
+    /**
+     * The two runtime grants the app needs from first launch: notifications for the
+     * foreground-service notice (API 33+) and location for the built-in radio's scan
+     * results. Each is asked at most once here; a later denial is fixed in system
+     * settings from the relevant screen. Storage needs no grant any more (the export
+     * folder is app-specific).
+     */
+    private void requestRuntimePermissions() {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (ContextCompat.checkSelfPermission(this,
+                Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.ACCESS_COARSE_LOCATION)
+                        != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            missing.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (!missing.isEmpty()) {
+            ActivityCompat.requestPermissions(this,
+                    missing.toArray(new String[0]), 1001);
+        }
     }
 
     private void decorate(View row, int iconRes, int titleRes) {

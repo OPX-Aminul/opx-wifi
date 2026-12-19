@@ -1,8 +1,6 @@
 package com.opx.oss;
 
 import android.app.Dialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -10,6 +8,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -109,6 +108,7 @@ final class CrackDialog {
         dialog.setContentView(content);
         Window window = dialog.getWindow();
         if (window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setLayout(LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -179,12 +179,8 @@ final class CrackDialog {
         });
         content.findViewById(R.id.hc_btn_close).setOnClickListener(v -> dialog.dismiss());
         content.findViewById(R.id.hc_copy).setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) context
-                    .getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS", results.getText()));
-                Toast.makeText(context, R.string.hc_copied, Toast.LENGTH_SHORT).show();
-            }
+            SensitiveClipboard.copy(context, "OPX OSS", results.getText().toString());
+            Toast.makeText(context, R.string.hc_copied, Toast.LENGTH_SHORT).show();
         });
         run.setOnClickListener(v -> start());
         stop.setOnClickListener(v -> {

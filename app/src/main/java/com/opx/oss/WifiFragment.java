@@ -5,8 +5,6 @@ import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -15,6 +13,7 @@ import android.net.Uri;
 import android.net.wifi.ScanResult;
 import android.provider.Settings;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -256,8 +255,14 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
         WifiBridge.get(requireContext()).addListener(this);
         OpxService.addListener(this);
         applyEngineState();
-        requireContext().registerReceiver(scanReceiver,
-                new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+        IntentFilter scanFilter =
+                new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requireContext().registerReceiver(scanReceiver, scanFilter,
+                    Context.RECEIVER_EXPORTED);
+        } else {
+            requireContext().registerReceiver(scanReceiver, scanFilter);
+        }
         deviceRefreshHandler.removeCallbacks(deviceRefresh);
         deviceRefreshHandler.postDelayed(deviceRefresh, 5000);
     }
@@ -647,9 +652,12 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             return;
         }
         if (ContextCompat.checkSelfPermission(requireContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            // First-run setup owns the request. A later denial is fixed in system settings,
-            // never with a surprise dialog on this screen.
+                Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(requireContext(),
+                        Manifest.permission.ACCESS_COARSE_LOCATION)
+                        != PackageManager.PERMISSION_GRANTED) {
+            // MainActivity asks at first launch. A later denial is fixed in system
+            // settings, never with a surprise dialog on this screen.
             Snackbar.make(requireView(), R.string.wifi_location_missing, Snackbar.LENGTH_LONG)
                     .setAction(R.string.settings_open, v -> openAppSettings())
                     .show();
@@ -748,12 +756,8 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
 
     private void copy(String text, int messageRes) {
         if (text == null || text.isEmpty()) return;
-        ClipboardManager clipboard = (ClipboardManager) requireContext()
-                .getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS", text));
-            Snackbar.make(requireView(), messageRes, Snackbar.LENGTH_SHORT).show();
-        }
+        SensitiveClipboard.copy(requireContext(), "OPX OSS", text);
+        Snackbar.make(requireView(), messageRes, Snackbar.LENGTH_SHORT).show();
     }
 
     // ----------------------------------------------------------- target sheet

@@ -8,7 +8,7 @@ import com.opx.oss.engine.chips.RxReader;
 import com.opx.oss.engine.dot11.Mac;
 
 import java.io.IOException;
-import java.util.Random;
+import java.security.SecureRandom;
 
 /** The RTL8187L behind the engine's chip contract: registers, radio, transmitter and reader. */
 public final class Rtl8187Chip implements Driver {
@@ -72,7 +72,7 @@ public final class Rtl8187Chip implements Driver {
         byte[] address = eeprom.mac();
         if ((address[0] & 0x01) != 0 || isAllZero(address)) {
             // An empty or multicast address means the EEPROM lost its MAC: use a local one.
-            new Random().nextBytes(address);
+            new SecureRandom().nextBytes(address);
             address[0] &= (byte) 0xFE;
             address[0] |= (byte) 0x02;
         }

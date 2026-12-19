@@ -1,7 +1,5 @@
 package com.opx.oss;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
@@ -294,12 +292,8 @@ public class HandshakesFragment extends Fragment
     }
 
     private void copy(String value) {
-        ClipboardManager clipboard = (ClipboardManager) requireContext()
-                .getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS", value));
-            Toast.makeText(requireContext(), R.string.hs_key_copied, Toast.LENGTH_SHORT).show();
-        }
+        SensitiveClipboard.copy(requireContext(), "OPX OSS", value);
+        Toast.makeText(requireContext(), R.string.hs_key_copied, Toast.LENGTH_SHORT).show();
     }
 
     private int dp(int value) {

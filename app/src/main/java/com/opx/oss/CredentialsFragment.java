@@ -1,7 +1,5 @@
 package com.opx.oss;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Typeface;
@@ -9,6 +7,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -59,6 +58,11 @@ public class CredentialsFragment extends Fragment
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        // This screen is a list of recovered passwords: keep it out of screenshots
+        // and the recents thumbnail for as long as it is visible.
+        if (getActivity() != null && getActivity().getWindow() != null) {
+            getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
         refresh = view.findViewById(R.id.cred_refresh);
         list = view.findViewById(R.id.cred_list);
         listCard = view.findViewById(R.id.cred_list_card);
@@ -74,6 +78,14 @@ public class CredentialsFragment extends Fragment
             requestCredentials();
         });
         view.findViewById(R.id.cred_retry_btn).setOnClickListener(v -> requestCredentials());
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (getActivity() != null && getActivity().getWindow() != null) {
+            getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        super.onDestroyView();
     }
 
     @Override
@@ -242,6 +254,9 @@ public class CredentialsFragment extends Fragment
                     (d, which) -> copy(secret));
         }
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     private void addField(LinearLayout body, String label, String value, boolean mono) {
@@ -288,10 +303,7 @@ public class CredentialsFragment extends Fragment
     }
 
     private void copy(String value) {
-        ClipboardManager clipboard = (ClipboardManager) requireContext()
-                .getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard == null) return;
-        clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS", value));
+        SensitiveClipboard.copy(requireContext(), "OPX OSS", value);
         Toast.makeText(requireContext(), R.string.cred_copied, Toast.LENGTH_SHORT).show();
     }
 

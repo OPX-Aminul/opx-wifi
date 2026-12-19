@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
+import android.content.pm.ServiceInfo;
 import android.os.IBinder;
 import android.os.Looper;
 
@@ -72,10 +73,17 @@ public class OpxService extends Service {
         // A start request always means "starting": never the "stopped" left behind by Exit.
         if (state == STATE_STOPPED) state = STATE_STARTING;
         Intent intent = new Intent(context, OpxService.class).setAction(ACTION_START);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(intent);
-        } else {
-            context.startService(intent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (RuntimeException e) {
+            // Android 12+ refuses foreground-service starts from the background (e.g. a USB
+            // attach arriving while the app is killed). Opening the app starts it again;
+            // failing loudly here would crash the receiver that merely wanted the engine.
+            AppLog.error("OpxService", e);
         }
     }
 
@@ -107,8 +115,13 @@ public class OpxService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         // Every start path must leave the service in the foreground; a startForegroundService()
-        // that does not call this within 5s is killed.
-        startForeground(NOTIFICATION_ID, buildNotification());
+        // that does not call this within 5s is killed. The type is mandatory since target 34.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, buildNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification());
+        }
 
         String action = intent == null ? null : intent.getAction();
         if (ACTION_EXIT.equals(action)) {

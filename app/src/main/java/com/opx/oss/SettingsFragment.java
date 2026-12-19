@@ -1,7 +1,5 @@
 package com.opx.oss;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.Intent;
@@ -116,7 +114,7 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
             engineError.setVisibility(View.VISIBLE);
         }
 
-        storageValue.setText(OpxRuntime.hasStoragePermission(context)
+        storageValue.setText(OpxRuntime.storageReady(context)
                 ? R.string.settings_storage_granted : R.string.settings_storage_missing);
         logLevelValue.setText(levelLabel());
         boolean dfs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -183,7 +181,7 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
     /** Rebuilds the {@code ~/storage} links; a missing grant is fixed in system settings. */
     private void repairStorage() {
         Context context = requireContext();
-        if (!OpxRuntime.hasStoragePermission(context)) {
+        if (!OpxRuntime.storageReady(context)) {
             Snackbar.make(requireView(), R.string.settings_storage_denied,
                     Snackbar.LENGTH_LONG)
                     .setAction(R.string.settings_open, v -> openAppSettings())
@@ -236,7 +234,7 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
         text.append("arch: ").append(archText(context)).append('\n');
         text.append("installed: ").append(OpxRuntime.isInstalled(context)).append('\n');
         text.append("prefix: ").append(OpxRuntime.PREFIX_GUEST).append('\n');
-        text.append("storage: ").append(getString(OpxRuntime.hasStoragePermission(context)
+        text.append("storage: ").append(getString(OpxRuntime.storageReady(context)
                 ? R.string.settings_storage_granted : R.string.settings_storage_missing)).append('\n');
         text.append("log level: ").append(levelLabel()).append('\n');
         String error = OpxService.getError();
@@ -253,12 +251,8 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
             }
         }
 
-        ClipboardManager clipboard = (ClipboardManager) context
-                .getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("OPX OSS diagnosis", text.toString()));
-            Snackbar.make(requireView(), R.string.settings_copied, Snackbar.LENGTH_SHORT).show();
-        }
+        SensitiveClipboard.copy(context, "OPX OSS diagnosis", text.toString());
+        Snackbar.make(requireView(), R.string.settings_copied, Snackbar.LENGTH_SHORT).show();
     }
 
     // --------------------------------------------------------- OpxService.Listener
