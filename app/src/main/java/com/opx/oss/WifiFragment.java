@@ -200,6 +200,13 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
                 attackCard.setVisibility(View.GONE);
             }
         });
+        // Tapping the running-attack card reopens its monitor (ask the engine for a
+        // fresh status snapshot, which rebuilds the dialog if it is not showing).
+        attackCard.setOnClickListener(v -> {
+            if (attackRunning) {
+                WifiBridge.get(requireContext()).requestAttackStatus();
+            }
+        });
 
         refresh.setOnRefreshListener(() -> {
             refresh.setRefreshing(false);
@@ -549,21 +556,29 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             if (attackMonitor != null) attackMonitor.onEvent(event);
         } else if ("attack_status".equals(name)) {
             if (!event.optBoolean("running")) {
-                if (!attackRunning && attackMonitor != null) attackMonitor.dismiss();
+                if (!attackRunning && attackMonitor != null) {
+                    attackMonitor.dismiss();
+                    attackMonitor = null;
+                }
                 return;
             }
-            // The screen was opened while a campaign was already running: show its monitor.
-            if (!attackRunning) {
-                attackRunning = true;
+            // A campaign is running. Show its monitor whenever this screen does not
+            // have one on display — first open, return from another screen (the view
+            // was destroyed and the dialog dismissed with it), or a dialog the user
+            // closed by backing out. The engine keeps campaigns in its own process,
+            // so the attack itself was never interrupted by navigation.
+            attackRunning = true;
+            if (attackMonitor == null || !attackMonitor.isShowing()) {
                 showAttackCard(event.optString("kind"), event.optString("ssid"),
                         event.optString("bssid"));
                 attackMonitor = new AttackMonitorDialog(requireContext(), event.optString("kind"),
                         event.optString("ssid"), event.optString("bssid"),
                         event.optInt("channel"));
                 attackMonitor.show();
-                // A monitor opened mid-campaign starts from the engine's own progress snapshot.
-                attackMonitor.onEvent(event);
             }
+            // A monitor (re)opened mid-campaign starts from the engine's own snapshot;
+            // live progress events refill it from here on.
+            attackMonitor.onEvent(event);
         } else if ("attack_started".equals(name)) {
             attackRunning = true;
             showAttackCard(event.optString("kind"), event.optString("ssid"),

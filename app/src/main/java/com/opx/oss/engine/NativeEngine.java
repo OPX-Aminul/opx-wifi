@@ -91,6 +91,9 @@ public final class NativeEngine {
     // The portal/Evil Twin campaigns run in wifi4 even before a scan attached its array, so
     // stop_attack must still reach wifi4 after they start.
     private volatile boolean wifi4AttackRunning;
+    /** Current wifi4 campaign identity, so a status query can answer while its watcher polls. */
+    private volatile String wifi4Kind;
+    private volatile String wifi4Bssid;
     /** True while wifi4's backend is the one hopping the card for a scan. */
     private volatile boolean wifi4Scanning;
     private volatile int wifi4Count;
@@ -752,9 +755,40 @@ public final class NativeEngine {
     private void attackStatus() {
         JSONObject status = event("attack_status");
         try {
-            status.put("running", campaign != null);
-            status.put("kind", campaignKind == null ? JSONObject.NULL : campaignKind);
-            status.put("bssid", campaignBssid == null ? JSONObject.NULL : campaignBssid);
+            boolean running = campaign != null;
+            String kind = campaignKind;
+            String bssid = campaignBssid;
+            if (!running) {
+                // Most campaigns run in wifi4's Python backend, whose status is the
+                // authority here: the Java campaign field alone reported "not running"
+                // for every wifi4 attack, so a screen reopened mid-attack never learned
+                // to show its monitor again.
+                try {
+                    String json = PythonChip.backendText("attack_status");
+                    JSONObject backend = new JSONObject(
+                            json == null || json.isEmpty() ? "{}" : json);
+                    if (backend.optBoolean("running")) {
+                        running = true;
+                        kind = backend.optString("kind", wifi4Kind);
+                        bssid = backend.optString("bssid", wifi4Bssid);
+                    }
+                } catch (Exception ignored) {
+                    // No Python backend (yet): fall back to the tracked wifi4 flag below.
+                }
+            }
+            if (!running && wifi4AttackRunning) {
+                running = true;
+                kind = wifi4Kind;
+                bssid = wifi4Bssid;
+            }
+            status.put("running", running);
+            status.put("kind", kind == null ? JSONObject.NULL : kind);
+            status.put("bssid", bssid == null ? JSONObject.NULL : bssid);
+            // The monitor dialog is built from these: enrich from the scan book so a
+            // reopened screen shows the right network and channel, not blanks.
+            AccessPoint ap = bssid == null ? null : scan.get(bssid.toLowerCase(java.util.Locale.US));
+            status.put("ssid", ap == null ? "" : ap.ssid);
+            status.put("channel", ap == null ? 0 : ap.channel);
         } catch (Exception ignored) {
             // Every value is a plain type.
         }
@@ -950,6 +984,8 @@ public final class NativeEngine {
                 options == null ? "" : options.toString());
         wifi4AttackRunning = running;
         if (running) {
+            wifi4Kind = kind;
+            wifi4Bssid = bssid;
             JSONObject started = event("attack_started");
             try {
                 started.put("kind", kind).put("bssid", bssid);
@@ -1082,6 +1118,8 @@ public final class NativeEngine {
                         if (foundKeys != null) done.put("keys", foundKeys);
                         emitQuietly(done);
                         wifi4AttackRunning = false;
+                        wifi4Kind = null;
+                        wifi4Bssid = null;
                         return;
                     }
                 } catch (Exception broken) {
@@ -1123,6 +1161,8 @@ public final class NativeEngine {
 
     private void wifi4StopAttack() {
         wifi4AttackRunning = false;
+        wifi4Kind = null;
+        wifi4Bssid = null;
         boolean stopped = false;
         try {
             stopped = PythonChip.backendBool("stop_attack");
