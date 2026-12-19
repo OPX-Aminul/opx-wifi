@@ -43,6 +43,7 @@ public class HomeFragment extends Fragment implements OpxService.Listener {
         view.findViewById(R.id.home_tool_logs).setOnClickListener(v -> open(R.id.nav_logs));
         view.findViewById(R.id.home_tool_settings).setOnClickListener(v -> open(R.id.nav_settings));
         view.findViewById(R.id.home_recent_hs).setOnClickListener(v -> open(R.id.nav_handshakes));
+        view.findViewById(R.id.home_tool_about).setOnClickListener(v -> open(R.id.nav_about));
         applyState();
     }
 

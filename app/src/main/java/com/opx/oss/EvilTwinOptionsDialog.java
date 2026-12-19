@@ -109,7 +109,7 @@ final class EvilTwinOptionsDialog {
 
         MaterialCardView card = new MaterialCardView(context);
         card.setCardBackgroundColor(ContextCompat.getColor(context, R.color.light_contrast));
-        card.setRadius(dp(22));
+        card.setRadius(dp(6));
         card.setCardElevation(0);
         card.setStrokeColor(ContextCompat.getColor(context, R.color.light_lite_contrast));
         card.setStrokeWidth(dp(1));
@@ -198,7 +198,7 @@ final class EvilTwinOptionsDialog {
         templateButton = new MaterialButton(context);
         templateButton.setText(R.string.portal_template_choose);
         templateButton.setTextSize(12);
-        templateButton.setCornerRadius(dp(14));
+        templateButton.setCornerRadius(dp(4));
         // The catalog first; its "Custom HTML file…" entry asks the screen for a document.
         templateButton.setOnClickListener(v -> PortalTemplatePicker.show(context,
                 new PortalTemplatePicker.Listener() {
@@ -241,8 +241,8 @@ final class EvilTwinOptionsDialog {
         start.setText(R.string.wifi_eviltwin_start);
         start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                 ContextCompat.getColor(context, R.color.stryker_accent)));
-        start.setTextColor(Color.WHITE);
-        start.setCornerRadius(dp(14));
+        start.setTextColor(Color.parseColor("#0B0C0E"));
+        start.setCornerRadius(dp(4));
         start.setOnClickListener(v -> submit());
         actions.addView(start);
         body.addView(actions);
@@ -568,6 +568,7 @@ final class EvilTwinOptionsDialog {
         edit.setSingleLine(true);
         edit.setTextColor(ContextCompat.getColor(context, R.color.night_contrast_2));
         edit.setHintTextColor(ContextCompat.getColor(context, R.color.grey));
+        edit.setBackgroundResource(R.drawable.bg_field);
         edit.setPadding(dp(12), dp(8), dp(12), dp(8));
         return edit;
     }
@@ -595,7 +596,7 @@ final class EvilTwinOptionsDialog {
         button.setMinimumWidth(0);
         button.setMinHeight(0);
         button.setMinimumHeight(0);
-        button.setCornerRadius(dp(12));
+        button.setCornerRadius(dp(4));
         button.setOnClickListener(listener);
         return button;
     }

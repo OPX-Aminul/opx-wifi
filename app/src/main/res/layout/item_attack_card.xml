@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One attack card in the target dialog, the shape Stryker gives every option (icon tile +
-     bold label, half the row, rounded). The label is wifi4's own button_text for the campaign. -->
+<!-- SIGNAL attack option: square key pad with icon, condensed label and a short mono
+     description. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/attack_card"
@@ -10,8 +10,8 @@
     android:checkable="true"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="@color/itemcolor"
-    app:cardCornerRadius="14dp"
+    app:cardBackgroundColor="@color/sig_surface_alt"
+    app:cardCornerRadius="4dp"
     app:cardElevation="0dp"
     app:strokeWidth="0dp">
 
@@ -20,18 +20,25 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
+        android:paddingStart="9dp"
         android:paddingTop="12dp"
-        android:paddingEnd="10dp"
+        android:paddingEnd="9dp"
         android:paddingBottom="12dp">
 
-        <ImageView
-            android:id="@+id/attack_icon"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="@string/wifi_section_attacks"
-            android:src="@drawable/deauth"
-            app:tint="@color/stryker_accent" />
+        <FrameLayout
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_tile">
+
+            <ImageView
+                android:id="@+id/attack_icon"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/wifi_section_attacks"
+                android:src="@drawable/deauth"
+                app:tint="@color/sig_amber" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -44,7 +51,7 @@
                 android:id="@+id/attack_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/night_contrast_2"
+                android:textColor="@color/sig_ink"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -55,7 +62,7 @@
                 android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/grey"
+                android:textColor="@color/sig_dim"
                 android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>

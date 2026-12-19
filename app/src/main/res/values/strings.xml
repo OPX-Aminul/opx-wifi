@@ -418,4 +418,16 @@
     <string name="about_section_legal">Legal</string>
     <string name="about_footer_oss">OPX WiFi · Free &amp; open source · GPL v3.0</string>
     <string name="about_disclaimer">Use only on networks and devices you own or are explicitly authorized to test.</string>
+
+    <!-- SIGNAL shell -->
+    <string name="tab_home">Home</string>
+    <string name="tab_wifi">WiFi</string>
+    <string name="tab_captures">Vault</string>
+    <string name="tab_keys">Keys</string>
+    <string name="tab_logs">Logs</string>
+    <string name="home_kicker">Pocket wireless lab</string>
+    <string name="home_tool_about">About</string>
+    <string name="home_tool_about_body">Version, licence and responsible use</string>
+    <string name="settings_about">About OPX OSS</string>
+    <string name="settings_about_body">App version, licence and responsible use</string>
 </resources>

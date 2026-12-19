@@ -120,20 +120,20 @@ final class HandshakeAdapter extends RecyclerView.Adapter<HandshakeAdapter.Holde
         holder.name.setText(ssid == null || ssid.isEmpty() ? id : ssid);
         holder.icon.setImageResource(pmkid ? R.drawable.latest_wifi
                 : R.drawable.handshake_interface);
-        holder.icon.setColorFilter(Color.parseColor(pmkid ? "#0277BD" : "#2E7D32"));
+        holder.icon.setColorFilter(Color.parseColor(pmkid ? "#5BC8FF" : "#48D597"));
 
         String size = humanSize(capture.optLong("size"));
         String mac = bssid == null || bssid.isEmpty() ? "" : bssid.toUpperCase(Locale.US);
         if (key.isEmpty()) {
             holder.progress.setText(mac.isEmpty() ? size : size + "  ·  " + mac);
-            holder.progress.setTextColor(Color.parseColor("#8B98B8"));
+            holder.progress.setTextColor(Color.parseColor("#9A9587"));
             holder.pill.setText(pmkid ? R.string.hs_kind_pmkid : R.string.hs_kind_handshake);
-            holder.pill.setTextColor(Color.parseColor(pmkid ? "#0277BD" : "#2E7D32"));
+            holder.pill.setTextColor(Color.parseColor(pmkid ? "#5BC8FF" : "#48D597"));
         } else {
             holder.progress.setText(context.getString(R.string.hs_password, key));
-            holder.progress.setTextColor(Color.parseColor("#34D399"));
+            holder.progress.setTextColor(Color.parseColor("#48D597"));
             holder.pill.setText(R.string.hs_state_cracked);
-            holder.pill.setTextColor(Color.parseColor("#34D399"));
+            holder.pill.setTextColor(Color.parseColor("#48D597"));
         }
         holder.pill.setVisibility(View.VISIBLE);
 

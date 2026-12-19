@@ -1,161 +1,171 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stryker's target dialog (new_wifi_dialog): the network's identity on top, a section per
-     attack family, and one card per option. Our options are the wifi4 campaigns the engine
-     reported for this AP, so the sheet never offers an attack the radio cannot run. -->
+<!-- SIGNAL target sheet: amber rule, left-aligned identity block, client and WPS-lock
+     plates, then the attack key grid the engine reported for this AP. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="12dp"
-    app:cardBackgroundColor="@color/light_contrast"
-    app:cardCornerRadius="28dp"
+    android:layout_margin="10dp"
+    app:cardBackgroundColor="@color/sig_surface"
+    app:cardCornerRadius="6dp"
     app:cardElevation="0dp"
-    app:strokeColor="@color/light_lite_contrast"
+    app:strokeColor="@color/sig_line"
     app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="12dp">
+        android:paddingBottom="10dp">
 
-        <!-- Aurora accent bar across the top of the target sheet. -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:background="@drawable/bg_aurora_hero" />
+            android:layout_height="4dp"
+            android:background="@color/sig_amber" />
 
-        <FrameLayout
-            android:layout_width="100dp"
-            android:layout_marginTop="18dp"
-            android:layout_height="100dp"
-            android:layout_gravity="center"
-            android:background="@drawable/settings_icon_bg">
-
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/wifi_title"
-                android:src="@drawable/wifi"
-                app:tint="@color/stryker_accent" />
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/target_ssid"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:ellipsize="end"
-            android:gravity="center"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:singleLine="true"
-            android:text="@string/wifi_hidden_ssid"
-            android:textColor="@color/night_contrast_2"
-            android:textIsSelectable="true"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp">
 
-        <TextView
-            android:id="@+id/target_meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:fontFamily="monospace"
-            android:gravity="center"
-            android:textColor="@color/grey"
-            android:textIsSelectable="true"
-            android:textSize="12sp" />
+            <FrameLayout
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_tile_amber">
 
-        <TextView
-            android:id="@+id/target_model"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:gravity="center"
-            android:textColor="@color/grey"
-            android:textIsSelectable="true"
-            android:textSize="11sp" />
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/wifi_title"
+                    android:src="@drawable/wifi"
+                    app:tint="@color/sig_amber" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/target_ssid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:text="@string/wifi_hidden_ssid"
+                    android:textColor="@color/sig_ink"
+                    android:textIsSelectable="true"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/target_meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="monospace"
+                    android:textColor="@color/sig_amber"
+                    android:textIsSelectable="true"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/target_model"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:textColor="@color/sig_dim"
+                    android:textIsSelectable="true"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/target_info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginTop="14dp"
-            android:layout_marginEnd="20dp"
-            android:backgroundTint="@color/itemcolor"
-            app:cardCornerRadius="14dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="16dp"
+            app:cardBackgroundColor="#15181C"
+            app:cardCornerRadius="4dp"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            app:strokeColor="#242830"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="10dp">
+                android:paddingStart="11dp"
+                android:paddingTop="9dp"
+                android:paddingEnd="11dp"
+                android:paddingBottom="9dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:contentDescription="@string/wifi_attack_clients"
                     android:src="@drawable/ic_outline_help"
-                    app:tint="@color/stryker_accent" />
+                    app:tint="@color/sig_amber" />
 
                 <TextView
                     android:id="@+id/target_clients"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:textColor="@color/night_contrast_2"
-                    android:textSize="13sp" />
+                    android:textColor="@color/sig_ink"
+                    android:textSize="12sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/target_wps_locked"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginEnd="20dp"
-            android:backgroundTint="@color/tile_red"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
             android:visibility="gone"
-            app:cardCornerRadius="14dp"
+            app:cardBackgroundColor="#33191B"
+            app:cardCornerRadius="4dp"
             app:cardElevation="0dp"
-            app:strokeColor="@color/red"
+            app:strokeColor="@color/sig_red"
             app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="10dp">
+                android:paddingStart="11dp"
+                android:paddingTop="9dp"
+                android:paddingEnd="11dp"
+                android:paddingBottom="9dp">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:contentDescription="@string/wifi_target_wps_locked"
                     android:src="@drawable/warning"
-                    app:tint="@color/red" />
+                    app:tint="@color/sig_red" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
+                    android:fontFamily="monospace"
+                    android:letterSpacing="0.06"
                     android:text="@string/wifi_target_wps_locked"
-                    android:textColor="@color/red"
-                    android:textSize="13sp"
+                    android:textColor="@color/sig_red"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -163,32 +173,35 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
+            android:layout_marginStart="16dp"
             android:layout_marginTop="16dp"
-            android:layout_marginEnd="20dp"
+            android:layout_marginEnd="16dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <com.google.android.material.divider.MaterialDivider
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                app:dividerColor="@color/sig_line" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
-                android:letterSpacing="0.06"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.12"
                 android:text="@string/wifi_section_attacks"
-                android:textAllCaps="true"
-                android:textColor="@color/grey"
-                android:textSize="11sp" />
+                android:textColor="@color/sig_dim"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
             <com.google.android.material.divider.MaterialDivider
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                app:dividerColor="@color/sig_line" />
         </LinearLayout>
 
         <ScrollView
@@ -201,30 +214,30 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="20dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="20dp" />
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="16dp" />
         </ScrollView>
 
         <TextView
             android:id="@+id/target_note"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginEnd="20dp"
-            android:layout_marginBottom="6dp"
-            android:textColor="@color/grey"
-            android:textSize="11sp" />
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="4dp"
+            android:textColor="@color/sig_dim"
+            android:textSize="10sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/target_close"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+            style="@style/SigButtonGhost"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
             android:layout_gravity="end"
-            android:layout_marginEnd="12dp"
-            android:text="@string/wifi_target_close"
-            android:textColor="@color/stryker_accent" />
+            android:layout_marginEnd="10dp"
+            android:minWidth="0dp"
+            android:text="@string/wifi_target_close" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -55,7 +55,7 @@ final class CaptivePortalDialog {
 
         MaterialCardView card = new MaterialCardView(context);
         card.setCardBackgroundColor(ContextCompat.getColor(context, R.color.light_contrast));
-        card.setRadius(dp(22));
+        card.setRadius(dp(6));
         card.setCardElevation(0);
         card.setStrokeColor(ContextCompat.getColor(context, R.color.light_lite_contrast));
         card.setStrokeWidth(dp(1));
@@ -93,6 +93,7 @@ final class CaptivePortalDialog {
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         input.setTextColor(ContextCompat.getColor(context, R.color.night_contrast_2));
         input.setHintTextColor(ContextCompat.getColor(context, R.color.grey));
+        input.setBackgroundResource(R.drawable.bg_field);
         input.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -112,7 +113,7 @@ final class CaptivePortalDialog {
         logView.setTextSize(10);
         logView.setTypeface(android.graphics.Typeface.MONOSPACE);
         logView.setPadding(dp(8), dp(8), dp(8), dp(8));
-        logView.setBackgroundColor(Color.parseColor("#04060C"));
+        logView.setBackgroundColor(Color.parseColor("#07080A"));
         logView.setMaxLines(9);
         logView.setVisibility(android.view.View.GONE);
         LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(
@@ -153,8 +154,8 @@ final class CaptivePortalDialog {
         verify.setText(R.string.wifi_captive_verify);
         verify.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                 ContextCompat.getColor(context, R.color.stryker_accent)));
-        verify.setTextColor(Color.WHITE);
-        verify.setCornerRadius(dp(14));
+        verify.setTextColor(Color.parseColor("#0B0C0E"));
+        verify.setCornerRadius(dp(4));
         verify.setOnClickListener(v -> submit());
         actions.addView(verify);
         body.addView(actions, actionParams);

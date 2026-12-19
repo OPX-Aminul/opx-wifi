@@ -70,6 +70,11 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
         view.findViewById(R.id.settings_storage_row).setOnClickListener(v -> repairStorage());
         view.findViewById(R.id.settings_log_level_row).setOnClickListener(v -> chooseLogLevel());
         view.findViewById(R.id.settings_copy_row).setOnClickListener(v -> copyDiagnosis());
+        view.findViewById(R.id.settings_about_row).setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).open(R.id.nav_about);
+            }
+        });
         dfsSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (bindingDfs) return;
             SharedPreferences prefs = requireContext()

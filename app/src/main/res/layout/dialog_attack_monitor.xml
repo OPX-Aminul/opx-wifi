@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stryker's long attack pop-up (wifi_attack_monitor): icon, title, target, a state pill, the
-     Progress / Terminal tabs, the campaign's own status lines, and a result footer. The gif in
-     the progress tab is Stryker's own animation, picked per attack like its monitor does. -->
+<!-- SIGNAL attack monitor: amber header rule, target plate, PROGRESS / TERMINAL switch,
+     stage timeline, metric cells, live rate meter and the recovered-password plate. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="12dp"
-    app:cardBackgroundColor="@color/light_contrast"
-    app:cardCornerRadius="28dp"
+    android:layout_margin="10dp"
+    app:cardBackgroundColor="@color/sig_surface"
+    app:cardCornerRadius="6dp"
     app:cardElevation="0dp"
-    app:strokeColor="@color/light_lite_contrast"
+    app:strokeColor="@color/sig_line"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -18,39 +17,38 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Aurora accent bar across the top of the monitor sheet. -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:background="@drawable/bg_aurora_hero" />
+            android:layout_height="4dp"
+            android:background="@color/sig_amber" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingTop="18dp"
-            android:paddingEnd="18dp">
+            android:paddingStart="16dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="16dp">
 
             <FrameLayout
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/arsenal_icon_circle">
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_tile_amber">
 
                 <ImageView
                     android:id="@+id/attack_icon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:contentDescription="@string/wifi_section_attacks"
-                    app:tint="@color/stryker_accent" />
+                    app:tint="@color/sig_amber" />
             </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="11dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -60,8 +58,8 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/night_contrast_2"
-                    android:textSize="15sp"
+                    android:textColor="@color/sig_ink"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -70,38 +68,29 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/grey"
+                    android:textColor="@color/sig_dim"
                     android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/attack_pill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/SigTag"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/chip_pill_bg"
-                android:backgroundTint="@color/tile_green"
-                android:paddingStart="8dp"
-                android:paddingTop="3dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="3dp"
                 android:text="@string/wifi_attack_running"
-                android:textColor="@color/green"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                android:textColor="@color/sig_green" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/attack_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="18dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginEnd="18dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
             android:fontFamily="monospace"
-            android:textColor="@color/grey"
+            android:textColor="@color/sig_dim"
             android:textIsSelectable="true"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -109,48 +98,51 @@
             android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/attack_tab_progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="3dp">
+                android:background="@drawable/bg_tag"
+                android:backgroundTint="@color/sig_amber_dim"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:letterSpacing="0.06"
+                android:paddingStart="14dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="6dp"
+                android:text="@string/wifi_attack_tab_progress"
+                android:textAllCaps="true"
+                android:textColor="@color/sig_amber"
+                android:textSize="11sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/attack_tab_progress"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/chip_pill_bg"
-                    android:backgroundTint="@color/itemcolor"
-                    android:gravity="center"
-                    android:paddingStart="16dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="6dp"
-                    android:text="@string/wifi_attack_tab_progress"
-                    android:textColor="@color/stryker_accent"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/attack_tab_terminal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:background="@drawable/chip_pill_bg"
-                    android:backgroundTint="@android:color/transparent"
-                    android:gravity="center"
-                    android:paddingStart="16dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="6dp"
-                    android:text="@string/wifi_attack_tab_terminal"
-                    android:textColor="@color/grey"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/attack_tab_terminal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_tag"
+                android:backgroundTint="@android:color/transparent"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:letterSpacing="0.06"
+                android:paddingStart="14dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="6dp"
+                android:text="@string/wifi_attack_tab_terminal"
+                android:textAllCaps="true"
+                android:textColor="@color/sig_dim"
+                android:textSize="11sp"
+                android:textStyle="bold" />
 
             <View
                 android:layout_width="0dp"
@@ -162,8 +154,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="2dp"
-                android:textColor="@color/grey"
-                android:textSize="11sp" />
+                android:fontFamily="monospace"
+                android:textColor="@color/sig_dim"
+                android:textSize="10sp" />
 
             <ImageView
                 android:id="@+id/attack_console_copy"
@@ -174,7 +167,7 @@
                 android:padding="7dp"
                 android:src="@drawable/copy"
                 android:visibility="gone"
-                app:tint="@color/grey" />
+                app:tint="@color/sig_dim" />
         </LinearLayout>
 
         <FrameLayout
@@ -198,8 +191,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="18dp" />
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp" />
 
                     <LinearLayout
                         android:id="@+id/attack_metrics"
@@ -207,30 +200,27 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:orientation="vertical"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="18dp" />
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp" />
 
-                    <!-- Stryker's live rate block: the injection rate as a heartbeat sparkline,
-                         fed by wifi4's own packet_stats deltas. -->
                     <LinearLayout
                         android:id="@+id/attack_rate_block"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
-                        android:layout_marginTop="6dp"
-                        android:layout_marginEnd="18dp"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="16dp"
                         android:orientation="vertical">
 
                         <TextView
                             android:id="@+id/attack_rate_label"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
                             android:text="@string/wifi_attack_rate_label"
-                            android:textColor="@color/grey"
-                            android:textSize="10sp" />
+                            android:textColor="@color/sig_dim"
+                            android:textSize="9sp" />
 
-                        <!-- wifi4's packet dashboard: one labelled row per frame class, each
-                             on its own scale, each rising when that class goes out. -->
                         <LinearLayout
                             android:id="@+id/attack_meter"
                             android:layout_width="match_parent"
@@ -241,10 +231,10 @@
 
                     <com.airbnb.lottie.LottieAnimationView
                         android:id="@+id/attack_anim"
-                        android:layout_width="96dp"
-                        android:layout_height="96dp"
-                        android:layout_marginTop="2dp"
+                        android:layout_width="84dp"
+                        android:layout_height="84dp"
                         android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="2dp"
                         android:contentDescription="@string/wifi_section_attacks"
                         app:lottie_autoPlay="true"
                         app:lottie_loop="true"
@@ -254,28 +244,27 @@
                         android:id="@+id/attack_result"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
+                        android:layout_marginStart="16dp"
                         android:layout_marginTop="4dp"
-                        android:layout_marginEnd="18dp"
+                        android:layout_marginEnd="16dp"
                         android:gravity="center"
-                        android:textColor="@color/night_contrast_2"
+                        android:textColor="@color/sig_ink"
                         android:textIsSelectable="true"
-                        android:textSize="15sp"
+                        android:textSize="14sp"
                         android:visibility="gone" />
 
-                    <!-- Stryker's recovered-secret block: the password itself, not just "WPS PIN". -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/attack_secret_card"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
+                        android:layout_marginStart="16dp"
                         android:layout_marginTop="10dp"
-                        android:layout_marginEnd="18dp"
+                        android:layout_marginEnd="16dp"
                         android:visibility="gone"
-                        app:cardBackgroundColor="@color/itemcolor"
-                        app:cardCornerRadius="16dp"
+                        app:cardBackgroundColor="#16130B"
+                        app:cardCornerRadius="4dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/stryker_accent"
+                        app:strokeColor="@color/sig_amber"
                         app:strokeWidth="1dp">
 
                         <LinearLayout
@@ -283,17 +272,17 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="14dp"
-                            android:paddingTop="12dp"
-                            android:paddingEnd="10dp"
-                            android:paddingBottom="12dp">
+                            android:paddingStart="12dp"
+                            android:paddingTop="10dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="10dp">
 
                             <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
                                 android:contentDescription="@string/wifi_attack_secret"
                                 android:src="@drawable/key"
-                                app:tint="@color/stryker_accent" />
+                                app:tint="@color/sig_amber" />
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -305,11 +294,12 @@
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:letterSpacing="0.08"
+                                    android:fontFamily="monospace"
+                                    android:letterSpacing="0.1"
                                     android:text="@string/wifi_attack_secret"
                                     android:textAllCaps="true"
-                                    android:textColor="@color/grey"
-                                    android:textSize="10sp" />
+                                    android:textColor="@color/sig_dim"
+                                    android:textSize="9sp" />
 
                                 <TextView
                                     android:id="@+id/attack_secret_value"
@@ -317,7 +307,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:fontFamily="monospace"
-                                    android:textColor="@color/night_contrast_2"
+                                    android:textColor="@color/sig_amber"
                                     android:textIsSelectable="true"
                                     android:textSize="18sp"
                                     android:textStyle="bold" />
@@ -325,13 +315,13 @@
 
                             <ImageView
                                 android:id="@+id/attack_secret_copy"
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/wifi_attack_secret_copy"
                                 android:padding="9dp"
                                 android:src="@drawable/copy"
-                                app:tint="@color/stryker_accent" />
+                                app:tint="@color/sig_amber" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
@@ -341,9 +331,9 @@
                 android:id="@+id/attack_console_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:background="@drawable/terminal_bg"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:background="@drawable/bg_console"
                 android:scrollbars="none"
                 android:visibility="gone">
 
@@ -352,6 +342,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
+                    android:lineSpacingExtra="2dp"
                     android:padding="10dp"
                     android:textColor="@color/log_text"
                     android:textIsSelectable="true"
@@ -364,44 +355,30 @@
             android:layout_height="wrap_content"
             android:gravity="end"
             android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="18dp"
+            android:paddingStart="16dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="14dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/attack_primary"
+                style="@style/SigButton"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="46dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/green"
-                android:textAllCaps="false"
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:textStyle="bold"
                 android:visibility="gone"
-                app:cornerRadius="18dp"
-                app:iconGravity="textStart"
-                app:iconSize="18dp"
-                app:iconTint="@android:color/white" />
+                app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/attack_stop"
+                style="@style/SigButtonDanger"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/red"
                 android:text="@string/wifi_attack_stop"
-                android:textAllCaps="false"
-                android:textColor="@android:color/white"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                app:cornerRadius="18dp"
                 app:icon="@drawable/stop"
-                app:iconGravity="textStart"
-                app:iconSize="18dp"
-                app:iconTint="@android:color/white" />
+                app:iconGravity="textStart" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

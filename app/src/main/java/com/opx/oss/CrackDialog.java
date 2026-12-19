@@ -400,7 +400,7 @@ final class CrackDialog {
     private void showResults(boolean ok, String text, String headline) {
         resultsCard.setVisibility(View.VISIBLE);
         results.setText(text);
-        results.setTextColor(Color.parseColor(ok ? "#7CFC9B" : "#FF8A80"));
+        results.setTextColor(Color.parseColor(ok ? "#48D597" : "#FF5C5C"));
         status.setText(headline);
     }
 }

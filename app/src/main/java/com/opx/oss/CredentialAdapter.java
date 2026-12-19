@@ -100,13 +100,13 @@ public class CredentialAdapter extends RecyclerView.Adapter<CredentialAdapter.Ho
 
         if (!value.isEmpty()) {
             holder.value.setText(value);
-            holder.value.setTextColor(Color.parseColor("#34D399"));
+            holder.value.setTextColor(Color.parseColor("#48D597"));
         } else if (!pin.isEmpty()) {
             holder.value.setText(context.getString(R.string.hs_key_pin, pin));
-            holder.value.setTextColor(Color.parseColor("#A78BFF"));
+            holder.value.setTextColor(Color.parseColor("#FFB000"));
         } else {
             holder.value.setText("");
-            holder.value.setTextColor(Color.parseColor("#8B98B8"));
+            holder.value.setTextColor(Color.parseColor("#9A9587"));
         }
 
         holder.icon.setImageResource(iconRes(kind));
@@ -133,9 +133,9 @@ public class CredentialAdapter extends RecyclerView.Adapter<CredentialAdapter.Ho
     }
 
     private static String tintOf(String kind) {
-        if ("wpa_psk".equals(kind)) return "#3949AB";
-        if ("wep".equals(kind)) return "#6D4C41";
-        return "#A78BFF";
+        if ("wpa_psk".equals(kind)) return "#5BC8FF";
+        if ("wep".equals(kind)) return "#FFB000";
+        return "#C7A8FF";
     }
 
     private static String day(long epochSeconds) {

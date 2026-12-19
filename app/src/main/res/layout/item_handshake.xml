@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One saved capture, the shape Stryker's handshake_item uses: icon tile, SSID, a detail line,
-     a kind/cracked pill, and the crack action on the right. -->
+<!-- SIGNAL capture row: day header, then icon, name, detail line, kind/state tag and the
+     crack key. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -15,32 +15,32 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center_vertical"
-        android:minHeight="72dp"
+        android:minHeight="68dp"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
+        android:paddingStart="12dp"
         android:paddingTop="10dp"
-        android:paddingEnd="14dp"
+        android:paddingEnd="8dp"
         android:paddingBottom="10dp">
 
         <FrameLayout
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/dashboard_tile_bg_orange">
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_tile">
 
             <ImageView
                 android:id="@+id/hs_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/hs_title"
                 android:src="@drawable/file"
-                app:tint="@color/accent_exploits" />
+                app:tint="@color/sig_amber" />
         </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="11dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -50,7 +50,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="middle"
                 android:singleLine="true"
-                android:textColor="@color/night_contrast_2"
+                android:textColor="@color/sig_ink"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -62,7 +62,7 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:text=""
-                android:textColor="@color/grey"
+                android:textColor="@color/sig_dim"
                 android:textSize="11sp" />
 
             <TextView
@@ -73,64 +73,57 @@
                 android:fontFamily="monospace"
                 android:singleLine="true"
                 android:text=""
-                android:textColor="@color/grey"
-                android:textSize="11sp"
+                android:textColor="@color/sig_dim"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/hs_state_chip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/chip_pill_bg"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="3dp"
+            style="@style/SigTag"
+            android:layout_marginStart="6dp"
             android:text="@string/hs_kind_handshake"
-            android:textColor="@color/green"
-            android:textSize="9sp"
-            android:textStyle="bold" />
+            android:textColor="@color/sig_green" />
 
         <ImageView
             android:id="@+id/hs_brute"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:layout_marginStart="4dp"
-            android:background="?attr/selectableItemBackground"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:contentDescription="@string/hs_action_crack"
             android:focusable="true"
             android:padding="8dp"
             android:src="@drawable/key"
-            app:tint="@color/stryker_accent" />
+            app:tint="@color/sig_amber" />
 
         <ImageView
             android:id="@+id/hs_overflow"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:background="?attr/selectableItemBackground"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:contentDescription="@string/hs_action_more"
             android:focusable="true"
             android:padding="8dp"
             android:src="@drawable/tune"
-            app:tint="@color/grey" />
+            app:tint="@color/sig_dim" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/hs_date_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="72dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.1"
+        android:paddingStart="62dp"
         android:paddingTop="12dp"
-        android:paddingEnd="14dp"
+        android:paddingEnd="12dp"
         android:paddingBottom="4dp"
-        android:textColor="@color/stryker_accent"
-        android:textSize="10sp"
+        android:textColor="@color/sig_amber"
+        android:textSize="9sp"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -138,6 +131,6 @@
         android:id="@+id/hs_item_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginStart="72dp"
-        android:background="@color/light_lite_contrast" />
+        android:layout_marginStart="62dp"
+        android:background="@color/sig_line" />
 </LinearLayout>

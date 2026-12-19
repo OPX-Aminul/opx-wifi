@@ -1,7 +1,6 @@
 package com.opx.oss;
 
 import android.Manifest;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -13,34 +12,22 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 
 /**
- * Single-activity host, laid out like Stryker's shell: a light toolbar with the brand and a menu
- * button, and a custom drawer (logo, runtime status card, sectioned rows) instead of a
- * NavigationView.
+ * Single-activity host for the SIGNAL shell: a brand header with the engine state and the
+ * settings gear, a flat command strip of five destinations and the active screen below it.
  */
 public class MainActivity extends AppCompatActivity implements OpxService.Listener {
 
-    private DrawerLayout drawer;
     private int currentItem = -1;
-    private TextView runtimeStatus;
+    private TextView headerStatus;
 
-    private View rowHome;
-    private View rowLogs;
-    private View rowWifi;
-    private View rowHandshakes;
-    private View rowCredentials;
-    private View rowAbout;
-    private View rowSettings;
-
-    // Bottom navigation, parallel to BOTTOM_DESTINATIONS.
-    private ImageView[] bottomIcons;
-    private TextView[] bottomLabels;
-    private View[] bottomIndicators;
-    private static final int[] BOTTOM_DESTINATIONS = {
+    // Command strip cells, parallel to TAB_DESTINATIONS.
+    private ImageView[] tabIcons;
+    private TextView[] tabLabels;
+    private View[] tabIndicators;
+    private static final int[] TAB_DESTINATIONS = {
             R.id.nav_home, R.id.nav_wifi, R.id.nav_handshakes,
             R.id.nav_credentials, R.id.nav_logs
     };
@@ -50,52 +37,12 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        drawer = findViewById(R.id.drawer_layout);
-        runtimeStatus = findViewById(R.id.drawer_runtime_status);
+        headerStatus = findViewById(R.id.header_status);
 
-        findViewById(R.id.menu_img).setOnClickListener(v -> drawer.openDrawer(GravityCompat.START));
+        findViewById(R.id.opx_main_logo).setOnClickListener(v -> open(R.id.nav_home));
         findViewById(R.id.settings_icon).setOnClickListener(v -> open(R.id.nav_settings));
-        findViewById(R.id.menu_close_drawer).setOnClickListener(v -> drawer.closeDrawer(GravityCompat.START));
 
-        TextView version = findViewById(R.id.drawer_version);
-        try {
-            String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            version.setText("v" + name);
-        } catch (Exception ignored) {
-            version.setText(R.string.about_version_unknown);
-        }
-        TextView arch = findViewById(R.id.drawer_arch_badge);
-        try {
-            // The runtime that is actually installed (32-bit phones show arm, 64-bit aarch64).
-            arch.setText(OpxRuntime.arch(MainActivity.this));
-        } catch (RuntimeException ignored) {
-            arch.setText("—");
-        }
-
-        rowHome = findViewById(R.id.dashboard_item);
-        rowLogs = findViewById(R.id.logs_item);
-        rowWifi = findViewById(R.id.wifi_item);
-        rowHandshakes = findViewById(R.id.handshakes_item);
-        rowCredentials = findViewById(R.id.credentials_item);
-        rowAbout = findViewById(R.id.about_item);
-        rowSettings = findViewById(R.id.settings_item);
-        decorate(rowHome, R.drawable.home, R.string.nav_home);
-        decorate(rowLogs, R.drawable.terminal, R.string.nav_logs);
-        decorate(rowWifi, R.drawable.wifi, R.string.nav_wifi);
-        decorate(rowHandshakes, R.drawable.handshake_interface, R.string.nav_handshakes);
-        decorate(rowCredentials, R.drawable.key, R.string.nav_credentials);
-        decorate(rowAbout, R.drawable.info_outlined, R.string.nav_about);
-        decorate(rowSettings, R.drawable.settings, R.string.nav_settings);
-
-        rowHome.setOnClickListener(v -> open(R.id.nav_home));
-        rowLogs.setOnClickListener(v -> open(R.id.nav_logs));
-        rowWifi.setOnClickListener(v -> open(R.id.nav_wifi));
-        rowHandshakes.setOnClickListener(v -> open(R.id.nav_handshakes));
-        rowCredentials.setOnClickListener(v -> open(R.id.nav_credentials));
-        rowAbout.setOnClickListener(v -> open(R.id.nav_about));
-        rowSettings.setOnClickListener(v -> open(R.id.nav_settings));
-
-        setupBottomNav();
+        setupTabs();
 
         requestRuntimePermissions();
 
@@ -136,24 +83,17 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         }
     }
 
-    private void decorate(View row, int iconRes, int titleRes) {
-        ImageView icon = row.findViewById(R.id.row_icon);
-        TextView title = row.findViewById(R.id.row_title);
-        icon.setImageResource(iconRes);
-        title.setText(titleRes);
-    }
-
-    /** Wires the Aurora bottom bar to the same destinations as the drawer rows. */
-    private void setupBottomNav() {
+    /** Wires the command strip cells to the five everyday destinations. */
+    private void setupTabs() {
         int[] itemIds = {R.id.navbtn_home, R.id.navbtn_wifi, R.id.navbtn_handshakes,
                 R.id.navbtn_credentials, R.id.navbtn_logs};
         int[] icons = {R.drawable.home, R.drawable.wifi, R.drawable.handshake_interface,
                 R.drawable.key, R.drawable.terminal};
-        int[] labels = {R.string.nav_home, R.string.nav_wifi, R.string.nav_handshakes,
-                R.string.nav_credentials, R.string.nav_logs};
-        bottomIcons = new ImageView[itemIds.length];
-        bottomLabels = new TextView[itemIds.length];
-        bottomIndicators = new View[itemIds.length];
+        int[] labels = {R.string.tab_home, R.string.tab_wifi, R.string.tab_captures,
+                R.string.tab_keys, R.string.tab_logs};
+        tabIcons = new ImageView[itemIds.length];
+        tabLabels = new TextView[itemIds.length];
+        tabIndicators = new View[itemIds.length];
         for (int i = 0; i < itemIds.length; i++) {
             View item = findViewById(itemIds[i]);
             if (item == null) continue;
@@ -162,32 +102,32 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
             icon.setImageResource(icons[i]);
             icon.setContentDescription(getString(labels[i]));
             label.setText(labels[i]);
-            bottomIcons[i] = icon;
-            bottomLabels[i] = label;
-            bottomIndicators[i] = item.findViewById(R.id.nav_indicator);
-            final int destination = BOTTOM_DESTINATIONS[i];
+            tabIcons[i] = icon;
+            tabLabels[i] = label;
+            tabIndicators[i] = item.findViewById(R.id.nav_indicator);
+            final int destination = TAB_DESTINATIONS[i];
             item.setOnClickListener(v -> open(destination));
         }
-        updateBottomNav(currentItem);
+        updateTabs(currentItem);
     }
 
-    /** Highlights the bottom-bar destination matching the visible screen. */
-    private void updateBottomNav(int itemId) {
-        if (bottomIcons == null) return;
-        int active = ContextCompat.getColor(this, R.color.stryker_accent);
-        int idle = ContextCompat.getColor(this, R.color.grey);
-        for (int i = 0; i < BOTTOM_DESTINATIONS.length; i++) {
-            boolean selected = BOTTOM_DESTINATIONS[i] == itemId;
-            if (bottomIcons[i] != null) {
-                bottomIcons[i].setColorFilter(selected ? active : idle);
+    /** Highlights the command strip cell matching the visible screen. */
+    private void updateTabs(int itemId) {
+        if (tabIcons == null) return;
+        int active = ContextCompat.getColor(this, R.color.sig_amber);
+        int idle = ContextCompat.getColor(this, R.color.sig_dim);
+        for (int i = 0; i < TAB_DESTINATIONS.length; i++) {
+            boolean selected = TAB_DESTINATIONS[i] == itemId;
+            if (tabIcons[i] != null) {
+                tabIcons[i].setColorFilter(selected ? active : idle);
             }
-            if (bottomLabels[i] != null) {
-                bottomLabels[i].setTextColor(selected ? active : idle);
-                bottomLabels[i].setTypeface(selected ? Typeface.DEFAULT_BOLD
+            if (tabLabels[i] != null) {
+                tabLabels[i].setTextColor(selected ? active : idle);
+                tabLabels[i].setTypeface(selected ? Typeface.DEFAULT_BOLD
                         : Typeface.DEFAULT);
             }
-            if (bottomIndicators[i] != null) {
-                bottomIndicators[i].setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+            if (tabIndicators[i] != null) {
+                tabIndicators[i].setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
             }
         }
     }
@@ -196,13 +136,13 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
     protected void onResume() {
         super.onResume();
         // Registered even when the service does not exist yet: the state is process-wide, so the
-        // drawer follows the engine to "ready" exactly like the notification does.
+        // header follows the engine to "ready" exactly like the notification does.
         OpxService.addListener(this);
-        // Back from the intro (or any other screen): if an adapter is plugged in without its
-        // permission, this is where the prompt appears — no WiFi screen needed.
+        // Back from any screen: if an adapter is plugged in without its permission, this is
+        // where the prompt appears — no WiFi screen needed.
         UsbAutoConnect.resume(this);
         applyRuntimeState();
-        updateBottomNav(currentItem);
+        updateTabs(currentItem);
     }
 
     @Override
@@ -212,36 +152,42 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
     }
 
     private void applyRuntimeState() {
-        if (runtimeStatus == null) return;
+        if (headerStatus == null) return;
         int state = OpxService.getState();
+        int color;
         switch (state) {
             case OpxService.STATE_READY:
-                runtimeStatus.setText(R.string.notification_state_ready);
+                headerStatus.setText(R.string.notification_state_ready);
+                color = R.color.sig_green;
                 break;
             case OpxService.STATE_FAILED:
-                runtimeStatus.setText(R.string.notification_state_failed);
+                headerStatus.setText(R.string.notification_state_failed);
+                color = R.color.sig_red;
                 break;
             case OpxService.STATE_INSTALLING:
-                runtimeStatus.setText(R.string.notification_state_installing);
+                headerStatus.setText(R.string.notification_state_installing);
+                color = R.color.sig_amber;
                 break;
             case OpxService.STATE_STOPPED:
-                runtimeStatus.setText(R.string.engine_stopped);
+                headerStatus.setText(R.string.engine_stopped);
+                color = R.color.sig_dim;
                 break;
             default:
-                runtimeStatus.setText(R.string.notification_state_starting);
+                headerStatus.setText(R.string.notification_state_starting);
+                color = R.color.sig_amber;
                 break;
         }
+        headerStatus.setTextColor(ContextCompat.getColor(this, color));
     }
 
-    /** Opens one destination; also used by the Home tiles. */
+    /** Opens one destination; also used by the Home command list. */
     void open(int itemId) {
         if (itemId == currentItem) {
-            updateBottomNav(itemId);
-            drawer.closeDrawer(GravityCompat.START);
+            updateTabs(itemId);
             return;
         }
         currentItem = itemId;
-        updateBottomNav(itemId);
+        updateTabs(itemId);
         Fragment target;
         if (itemId == R.id.nav_logs) {
             target = new LogsFragment();
@@ -258,31 +204,12 @@ public class MainActivity extends AppCompatActivity implements OpxService.Listen
         } else {
             target = new HomeFragment();
         }
-        // Stryker's screen transition: fade + settle, both directions.
         getSupportFragmentManager()
                 .beginTransaction()
                 .setCustomAnimations(R.anim.nav_fade_enter, R.anim.nav_fade_exit,
                         R.anim.nav_fade_enter, R.anim.nav_fade_exit)
                 .replace(R.id.content_frame, target)
                 .commit();
-
-        rowHome.setActivated(itemId == R.id.nav_home);
-        rowLogs.setActivated(itemId == R.id.nav_logs);
-        rowWifi.setActivated(itemId == R.id.nav_wifi);
-        rowHandshakes.setActivated(itemId == R.id.nav_handshakes);
-        rowCredentials.setActivated(itemId == R.id.nav_credentials);
-        rowAbout.setActivated(itemId == R.id.nav_about);
-        rowSettings.setActivated(itemId == R.id.nav_settings);
-        drawer.closeDrawer(GravityCompat.START);
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (drawer.isDrawerOpen(GravityCompat.START)) {
-            drawer.closeDrawer(GravityCompat.START);
-            return;
-        }
-        super.onBackPressed();
     }
 
     // --------------------------------------------------------- OpxService.Listener

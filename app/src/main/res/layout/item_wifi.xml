@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SIGNAL network row: amber left rail, SSID with security tags, mono BSSID on the second
+     line and a square signal tag on the right. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -13,33 +15,39 @@
         android:clickable="true"
         android:focusable="true"
         android:gravity="center_vertical"
-        android:minHeight="76dp"
+        android:minHeight="72dp"
         android:orientation="horizontal"
-        android:paddingStart="18dp"
-        android:paddingTop="13dp"
-        android:paddingEnd="18dp"
-        android:paddingBottom="13dp">
+        android:paddingStart="12dp"
+        android:paddingTop="11dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="11dp">
+
+        <View
+            android:layout_width="3dp"
+            android:layout_height="38dp"
+            android:background="@color/sig_amber" />
 
         <FrameLayout
             android:id="@+id/iconl"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/settings_icon_bg">
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_tile_amber">
 
             <ImageView
                 android:id="@+id/icon_wifi"
-                android:layout_width="23dp"
-                android:layout_height="23dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:layout_gravity="center"
-                android:src="@drawable/wifi"
                 android:contentDescription="@string/wifi_title"
-                app:tint="@color/stryker_accent" />
+                android:src="@drawable/wifi"
+                app:tint="@color/sig_amber" />
         </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="11dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -57,39 +65,34 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="@string/wifi_hidden_ssid"
-                    android:textColor="@color/night_contrast_2"
+                    android:textColor="@color/sig_ink"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/wps_mark"
-                    style="@style/OpxPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/SigTag"
                     android:layout_marginStart="4dp"
                     android:backgroundTint="@color/tile_green"
                     android:text="@string/wifi_chip_wps"
-                    android:textColor="@color/green"
+                    android:textColor="@color/sig_green"
                     android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/lock_mark"
-                    style="@style/OpxPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/SigTag"
                     android:layout_marginStart="4dp"
                     android:backgroundTint="@color/tile_red"
                     android:text="@string/wifi_chip_lock"
-                    android:textColor="@color/red"
+                    android:textColor="@color/sig_red"
                     android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/five_mark"
-                    style="@style/OpxPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/SigTag"
                     android:layout_marginStart="4dp"
                     android:text="@string/wifi_chip_5g"
+                    android:textColor="@color/sig_blue"
                     android:visibility="gone" />
             </LinearLayout>
 
@@ -102,7 +105,7 @@
                 android:fontFamily="monospace"
                 android:singleLine="true"
                 android:text="00:00:00:00:00:00"
-                android:textColor="@color/grey"
+                android:textColor="@color/sig_dim"
                 android:textSize="10sp" />
 
             <TextView
@@ -113,41 +116,38 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:text="@string/wifi_meta_source"
-                android:textColor="@color/grey"
+                android:textColor="@color/sig_faint"
                 android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="8dp"
             android:gravity="center"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/wifi_power"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/settings_value_chip_bg"
-                android:gravity="center"
-                android:minWidth="40dp"
+                style="@style/SigTag"
+                android:minWidth="42dp"
                 android:paddingStart="8dp"
-                android:paddingTop="4dp"
+                android:paddingTop="5dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
+                android:paddingBottom="5dp"
                 android:text="0%"
-                android:textColor="@color/night_contrast_2"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textColor="@color/sig_ink"
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/iswps"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
+                android:fontFamily="monospace"
                 android:text="@string/wifi_chip_wps"
-                android:textColor="@color/grey"
-                android:textSize="9sp"
+                android:textColor="@color/sig_dim"
+                android:textSize="8sp"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
@@ -156,6 +156,6 @@
         android:id="@+id/wifi_item_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginStart="82dp"
-        android:background="@color/light_lite_contrast" />
+        android:layout_marginStart="73dp"
+        android:background="@color/sig_line" />
 </LinearLayout>

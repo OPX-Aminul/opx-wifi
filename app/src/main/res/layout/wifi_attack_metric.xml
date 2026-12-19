@@ -1,46 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stryker's monitor metric chip: small icon, a caps label, the live value. -->
+<!-- SIGNAL metric chip: icon, mono caps label and live value inside one bordered cell. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
-    android:background="@drawable/wifi_metric_bg"
+    android:background="@drawable/bg_panel_inset"
     android:gravity="center_vertical"
-    android:minHeight="42dp"
+    android:minHeight="40dp"
     android:orientation="horizontal"
-    android:paddingStart="10dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="10dp"
-    android:paddingBottom="6dp">
+    android:paddingStart="8dp"
+    android:paddingTop="5dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="5dp">
 
     <ImageView
         android:id="@+id/metric_icon"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
         android:contentDescription="@string/wifi_section_attacks" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="7dp"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/metric_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.06"
             android:maxLines="1"
-            android:textColor="@color/grey"
-            android:textSize="9sp" />
+            android:textAllCaps="true"
+            android:textColor="@color/sig_dim"
+            android:textSize="8sp" />
 
         <TextView
             android:id="@+id/metric_value"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="monospace"
             android:maxLines="1"
-            android:textColor="@color/night_contrast_2"
-            android:textSize="13sp"
+            android:textColor="@color/sig_ink"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

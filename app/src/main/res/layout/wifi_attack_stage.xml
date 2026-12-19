@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stryker's stage row: a dot with a spinner while the stage runs, a tick when it is done,
-     and a rail that links the stages into one timeline. -->
+<!-- SIGNAL stage row: a bordered step node, a rail that links the stages, and the
+     stage title with its optional detail. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -14,22 +14,23 @@
 
         <FrameLayout
             android:id="@+id/stage_indicator"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:background="@drawable/stage_dot_bg">
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:background="@drawable/bg_dot">
 
             <ProgressBar
                 android:id="@+id/stage_spinner"
                 style="?android:attr/progressBarStyleSmall"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
                 android:layout_gravity="center"
+                android:indeterminateTint="@color/sig_amber"
                 android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/stage_icon"
-                android:layout_width="13dp"
-                android:layout_height="13dp"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/wifi_section_attacks"
                 android:visibility="gone" />
@@ -42,7 +43,7 @@
             android:layout_marginTop="2dp"
             android:layout_marginBottom="2dp"
             android:layout_weight="1"
-            android:background="#33FFFFFF" />
+            android:background="@color/sig_line" />
     </LinearLayout>
 
     <LinearLayout
@@ -56,7 +57,7 @@
             android:id="@+id/stage_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/night_contrast_2"
+            android:textColor="@color/sig_ink"
             android:textSize="13sp" />
 
         <TextView
@@ -64,8 +65,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
-            android:textColor="@color/grey"
-            android:textSize="11sp"
+            android:fontFamily="monospace"
+            android:textColor="@color/sig_dim"
+            android:textSize="10sp"
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

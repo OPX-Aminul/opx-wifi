@@ -1,98 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- OPX Aurora palette: deep space navy, glass surfaces, violet-to-cyan aurora accent.
-         The app is always in this look (no separate night variant): every name below keeps
-         its old semantic role, so layouts and code that reference it flip together. -->
-    <color name="dialog_background_color">#0D1322</color>
-    <color name="stryker_accent">#7C5CFF</color>
-    <color name="stryker_accent_contrast">#22D3EE</color>
-    <color name="stryker_logo_accent">#22D3EE</color>
+    <!-- OPX SIGNAL palette: carbon black, warm paper ink, single amber signal accent,
+         phosphor green / danger red used only for state. Names kept from the old theme so
+         Java code that reads them flips together with the layouts. -->
+    <color name="sig_canvas">#090A0C</color>
+    <color name="sig_surface">#111316</color>
+    <color name="sig_surface_alt">#181B1F</color>
+    <color name="sig_line">#2A2E35</color>
+    <color name="sig_ink">#F4F0E6</color>
+    <color name="sig_dim">#9A9587</color>
+    <color name="sig_faint">#5E5B52</color>
+    <color name="sig_amber">#FFB000</color>
+    <color name="sig_amber_dim">#33280F</color>
+    <color name="sig_green">#48D597</color>
+    <color name="sig_red">#FF5C5C</color>
+    <color name="sig_yellow">#FFD166</color>
+    <color name="sig_blue">#5BC8FF</color>
+    <color name="sig_violet">#C7A8FF</color>
+    <color name="sig_on_amber">#0B0C0E</color>
+    <color name="transparent">#00000000</color>
 
-    <color name="yellow">#FBBF24</color>
-    <color name="red">#FB7185</color>
-    <color name="green">#34D399</color>
+    <color name="dialog_background_color">#0E1013</color>
+    <color name="stryker_accent">@color/sig_amber</color>
+    <color name="stryker_accent_contrast">@color/sig_blue</color>
+    <color name="stryker_logo_accent">@color/sig_amber</color>
 
-    <color name="light_contrast">#121A2E</color>
-    <color name="light_lite_contrast">#1C2740</color>
-    <color name="night_contrast">#AEBADB</color>
-    <color name="night_contrast_2">#F4F6FF</color>
-    <color name="grey">#8B98B8</color>
-    <color name="toolbar_color">#05070F</color>
-    <color name="console">#04060C</color>
-    <color name="row_locked">#618B98B8</color>
+    <color name="yellow">@color/sig_yellow</color>
+    <color name="red">@color/sig_red</color>
+    <color name="green">@color/sig_green</color>
 
-    <!-- Log palette on the aurora console. -->
-    <color name="log_text">#D7DEEF</color>
-    <color name="log_ok">#34D399</color>
-    <color name="log_warn">#FBBF24</color>
-    <color name="log_err">#FB7185</color>
-    <color name="log_cmd">#22D3EE</color>
-    <color name="log_step">#7C5CFF</color>
-    <color name="log_info">#8B98B8</color>
+    <color name="light_contrast">@color/sig_surface</color>
+    <color name="light_lite_contrast">@color/sig_line</color>
+    <color name="night_contrast">#B8B2A2</color>
+    <color name="night_contrast_2">@color/sig_ink</color>
+    <color name="grey">@color/sig_dim</color>
+    <color name="toolbar_color">#0B0D10</color>
+    <color name="console">#07080A</color>
+    <color name="row_locked">#618E8A7E</color>
 
-    <color name="icon_tile_neutral">#1B2438</color>
-    <color name="tile_blue">#16294D</color>
-    <color name="tile_cyan">#0C2E3B</color>
-    <color name="tile_green">#0E2E26</color>
-    <color name="tile_indigo">#1B2247</color>
+    <!-- Log palette on the signal console. -->
+    <color name="log_text">#D9D4C5</color>
+    <color name="log_ok">@color/sig_green</color>
+    <color name="log_warn">@color/sig_yellow</color>
+    <color name="log_err">@color/sig_red</color>
+    <color name="log_cmd">@color/sig_amber</color>
+    <color name="log_step">@color/sig_blue</color>
+    <color name="log_info">@color/sig_dim</color>
+
+    <color name="icon_tile_neutral">#171A1E</color>
+    <color name="tile_blue">#33280F</color>
+    <color name="tile_cyan">#0E2B33</color>
+    <color name="tile_green">#122E22</color>
+    <color name="tile_indigo">#201E36</color>
     <color name="tile_orange">#33240F</color>
-    <color name="tile_pink">#331A2A</color>
-    <color name="tile_purple">#241A45</color>
-    <color name="tile_red">#331A24</color>
-    <color name="tile_teal">#0B2B2C</color>
+    <color name="tile_pink">#2E1826</color>
+    <color name="tile_purple">#231D38</color>
+    <color name="tile_red">#33191B</color>
+    <color name="tile_teal">#0E2B2A</color>
 
-    <color name="welcome_ink">#22D3EE</color>
-    <color name="welcome_line_1">#7C5CFF</color>
-    <color name="welcome_line_2">#22D3EE</color>
-    <color name="welcome_line_3">#F4F6FF</color>
-    <color name="welcome_logo_tile">#131C33</color>
-    <color name="welcome_logo_stroke">#2A3A5E</color>
-    <color name="thanks_text">#F4F6FF</color>
-    <color name="thanks_text_dim">#9AA6C3</color>
-    <color name="thanks_chip_fill">#147C5CFF</color>
-    <color name="thanks_chip_stroke">#337C5CFF</color>
-    <color name="dash_surface">#05070F</color>
-    <color name="dash_surface_high">#121A2E</color>
-    <color name="dash_secondary">#8B98B8</color>
-    <color name="accent_router">#34D399</color>
-    <color name="accent_nuclei">#818CF8</color>
-    <color name="accent_exploits">#FB923C</color>
-    <color name="accent_metasploit">#FB7185</color>
-    <color name="accent_vm">#22D3EE</color>
-    <color name="accent_chroot">#34D399</color>
-    <color name="accent_geomac">#2DD4BF</color>
-    <color name="local_circle">#121A2E</color>
-    <color name="device_img">#8B98B8</color>
-    <color name="itemcolor">#131C33</color>
-    <color name="toolbar_darkness_color">#05070F</color>
+    <color name="welcome_ink">@color/sig_amber</color>
+    <color name="welcome_line_1">@color/sig_amber</color>
+    <color name="welcome_line_2">@color/sig_blue</color>
+    <color name="welcome_line_3">@color/sig_ink</color>
+    <color name="welcome_logo_tile">@color/sig_surface</color>
+    <color name="welcome_logo_stroke">@color/sig_line</color>
+    <color name="thanks_text">@color/sig_ink</color>
+    <color name="thanks_text_dim">@color/sig_dim</color>
+    <color name="thanks_chip_fill">#14FFB000</color>
+    <color name="thanks_chip_stroke">#33FFB000</color>
+    <color name="dash_surface">@color/sig_canvas</color>
+    <color name="dash_surface_high">@color/sig_surface</color>
+    <color name="dash_secondary">@color/sig_dim</color>
+    <color name="accent_router">@color/sig_green</color>
+    <color name="accent_nuclei">@color/sig_blue</color>
+    <color name="accent_exploits">@color/sig_amber</color>
+    <color name="accent_metasploit">@color/sig_red</color>
+    <color name="accent_vm">@color/sig_blue</color>
+    <color name="accent_chroot">@color/sig_green</color>
+    <color name="accent_geomac">@color/sig_green</color>
+    <color name="local_circle">@color/sig_surface</color>
+    <color name="device_img">@color/sig_dim</color>
+    <color name="itemcolor">@color/sig_surface_alt</color>
+    <color name="toolbar_darkness_color">@color/sig_canvas</color>
 
-    <color name="accent_wifi">#7C5CFF</color>
-    <color name="accent_local">#E879F9</color>
-    <color name="accent_handshakes">#2DD4BF</color>
-    <color name="accent_utilities">#A78BFF</color>
-    <color name="status_booting">#FBBF24</color>
-    <color name="status_offline">#8B98B8</color>
+    <color name="accent_wifi">@color/sig_amber</color>
+    <color name="accent_local">@color/sig_blue</color>
+    <color name="accent_handshakes">@color/sig_green</color>
+    <color name="accent_utilities">@color/sig_violet</color>
+    <color name="status_booting">@color/sig_yellow</color>
+    <color name="status_offline">@color/sig_dim</color>
 
-    <!-- OPX aliases resolve into the aurora palette above. -->
-    <color name="opx_bg">@color/light_contrast</color>
-    <color name="opx_surface">@color/light_contrast</color>
-    <color name="opx_surface_alt">@color/light_lite_contrast</color>
-    <color name="opx_stroke">@color/light_lite_contrast</color>
-    <color name="opx_accent">@color/stryker_accent</color>
-    <color name="opx_accent_soft">@color/tile_blue</color>
-    <color name="opx_text">@color/night_contrast_2</color>
-    <color name="opx_muted">@color/grey</color>
-    <color name="opx_green">@color/green</color>
+    <!-- OPX aliases resolve into the signal palette above. -->
+    <color name="opx_bg">@color/sig_canvas</color>
+    <color name="opx_surface">@color/sig_surface</color>
+    <color name="opx_surface_alt">@color/sig_surface_alt</color>
+    <color name="opx_stroke">@color/sig_line</color>
+    <color name="opx_accent">@color/sig_amber</color>
+    <color name="opx_accent_soft">@color/sig_amber_dim</color>
+    <color name="opx_text">@color/sig_ink</color>
+    <color name="opx_muted">@color/sig_dim</color>
+    <color name="opx_green">@color/sig_green</color>
 
-    <color name="intro_ink">#22D3EE</color>
-    <color name="intro_line_1">#7C5CFF</color>
-    <color name="intro_line_2">#22D3EE</color>
-    <color name="intro_line_3">#F4F6FF</color>
-    <color name="intro_chip_bg">#1F7C5CFF</color>
+    <color name="intro_ink">@color/sig_amber</color>
+    <color name="intro_line_1">@color/sig_amber</color>
+    <color name="intro_line_2">@color/sig_blue</color>
+    <color name="intro_line_3">@color/sig_ink</color>
+    <color name="intro_chip_bg">@color/sig_amber_dim</color>
     <color name="intro_dot">#33FFFFFF</color>
-    <color name="intro_dot_active">#22D3EE</color>
-    <color name="intro_surface">#F20D1322</color>
-    <color name="intro_outline">#337C5CFF</color>
+    <color name="intro_dot_active">@color/sig_amber</color>
+    <color name="intro_surface">@color/sig_surface</color>
+    <color name="intro_outline">@color/sig_line</color>
 
-    <color name="ic_launcher_background">#0B0F1E</color>
+    <color name="ic_launcher_background">@color/sig_canvas</color>
 </resources>
