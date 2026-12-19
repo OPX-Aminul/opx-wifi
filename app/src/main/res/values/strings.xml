@@ -412,10 +412,10 @@
     <string name="about_title">About</string>
     <string name="about_version_value">Version %1$s</string>
     <string name="about_version_unknown">Version unknown</string>
-    <string name="about_body">OPX OSS is one app: the wireless engine, its USB host bridge and the guided interface. Everything it needs is inside the app — there is no separate terminal, runtime or companion app.</string>
-    <string name="about_license">Licensed under the GNU GPL v3.0. wifi4 is based on wifit3 by derv82.</string>
-    <string name="about_section_what">What it is</string>
+    <string name="about_body">OPX WiFi is your pocket Wi-Fi security lab: scan nearby networks, check the security of networks you own, and explore powerful wireless testing tools — all from your phone. No root. No PC. Just plug in a USB Wi-Fi adapter and go.</string>
+    <string name="about_license">Free and open source under the GNU GPL v3.0. Built with respect for the open-source Wi-Fi community.</string>
+    <string name="about_section_what">What it does</string>
     <string name="about_section_legal">Legal</string>
-    <string name="about_footer_oss">OPX OSS · open-source build · GNU GPL v3.0</string>
+    <string name="about_footer_oss">OPX WiFi · Free &amp; open source · GPL v3.0</string>
     <string name="about_disclaimer">Use only on networks and devices you own or are explicitly authorized to test.</string>
 </resources>
