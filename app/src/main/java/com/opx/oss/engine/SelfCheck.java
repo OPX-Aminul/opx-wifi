@@ -10,10 +10,17 @@ import com.opx.oss.engine.crypto.Rc4;
 import com.opx.oss.engine.crypto.Sha1;
 import com.opx.oss.engine.crypto.Sha256;
 import com.opx.oss.engine.crypto.WpaKeys;
+import com.opx.oss.engine.attacks.DecloakCampaign;
 import com.opx.oss.engine.crack.CpuCracker;
+import com.opx.oss.engine.crack.PixieDust;
+import com.opx.oss.engine.crack.Prng;
 import com.opx.oss.engine.crack.Rules;
 import com.opx.oss.engine.crack.WpsPins;
+import com.opx.oss.engine.dot11.Eap;
+import com.opx.oss.engine.dot11.Frame;
 import com.opx.oss.engine.dot11.Ie;
+import com.opx.oss.engine.dot11.Pmf;
+import com.opx.oss.engine.dot11.Sae;
 import com.opx.oss.engine.crypto.Aes;
 import com.opx.oss.engine.dot11.wsc.WscCrypto;
 import com.opx.oss.engine.dot11.wsc.WscMessage;
@@ -95,6 +102,82 @@ public final class SelfCheck {
         expect(failures, "mask-count", "260",
                 Long.toString(CpuCracker.count("?d?l")));
         expect(failures, "mask-first", "0a", CpuCracker.expand("?d?l").next());
+        // FT-PSK derivation over the IEEE vector PMK (reference wpa.py values).
+        byte[] ftPmk = WpaKeys.pmk("password", bytes("IEEE"));
+        byte[][] ftR0 = WpaKeys.ftPmkR0(ftPmk, bytes("IEEE"), hexBytes("0001"),
+                hexBytes("001122334455"), hexBytes("020000000002"));
+        expect(failures, "ft-pmk-r0", "b2ba0b082ebba7cd3edcdd543ca0622646139be246ad475118402880c203754b",
+                hex(ftR0[0]));
+        expect(failures, "ft-pmkr0name", "f66e357307bfb269d340cec01329e6ff", hex(ftR0[1]));
+        byte[] ftR1 = WpaKeys.ftPmkR1(ftR0[0], hexBytes("66778899aabb"), hexBytes("020000000002"));
+        expect(failures, "ft-pmk-r1", "8f5eb68531866de3eda782b7e46b2e3062a8104f360037401f5a1df3f1056136",
+                hex(ftR1));
+        expect(failures, "ft-pmkr1name", "2259485b7ad904b7d7cfa7e22a0b061b",
+                hex(WpaKeys.ftPmkR1Name(ftR0[1], hexBytes("66778899aabb"),
+                        hexBytes("020000000002"))));
+        byte[] snonceRange = new byte[32];
+        byte[] anonceRange = new byte[32];
+        for (int i = 0; i < 32; i++) {
+            snonceRange[i] = (byte) i;
+            anonceRange[i] = (byte) (32 + i);
+        }
+        expect(failures, "ft-kck", "9a23b216fffa677022c5f499c12ac2d6",
+                hex(WpaKeys.ftPtk(ftR1, snonceRange, anonceRange,
+                        hexBytes("020000000001"), hexBytes("020000000002"), 16)));
+        // glibc TYPE_3 nonce and Ralink LFSR recovery (reference prng.py values).
+        expect(failures, "glibc-nonce", "10b7f5272556150a03e5978e30f77714",
+                hex(Prng.glibcNonce(1700000000L)));
+        byte[] ralinkNonce = Prng.ralinkForwardStream(0x12345678, 16);
+        expect(failures, "ralink-stream", "12d0569430fd13d35752ab38c5454bce", hex(ralinkNonce));
+        byte[][][] ralinkPairs = Prng.ralinkRecoverPairs(ralinkNonce);
+        expect(failures, "ralink-recover", "42d45ffa090dbc265fae119c7361586f",
+                ralinkPairs == null ? "null" : hex(ralinkPairs[0][0]));
+        // PixieDust null-secret recovery of PIN 12345670 (reference bundle hashes).
+        byte[] pixieAuthKey = new byte[32];
+        byte[] pixiePke = new byte[192];
+        byte[] pixiePkr = new byte[192];
+        byte[] pixieNonce = new byte[16];
+        for (int i = 0; i < 32; i++) pixieAuthKey[i] = (byte) i;
+        for (int i = 0; i < 192; i++) {
+            pixiePke[i] = (byte) (i % 251);
+            pixiePkr[i] = (byte) (255 - (i % 251));
+        }
+        for (int i = 0; i < 16; i++) pixieNonce[i] = (byte) (16 + i);
+        PixieDust.Result pixie = PixieDust.recover(pixiePke, pixiePkr,
+                hexBytes("d5ec8b3aef50e5453799849808de46e2ca25ea512abeff7fcf6d351d275a16b3"),
+                hexBytes("d5be0131c42433c2821886837abe725c37e75b59057b78b8e3416b3eeaba48f6"),
+                pixieNonce, pixieAuthKey, 0, 0);
+        expect(failures, "pixie-null", "12345670", pixie.pin == null ? "null" : pixie.pin);
+        // BTM request frame bytes (reference builder vector for channel 6).
+        expect(failures, "btm-frame",
+                "d000000002000000000202000000000102000000000100000a0701070000ff3410aabbccddeeff030000005106070301ff",
+                hex(Frame.btmRequest(hexBytes("020000000002"), hexBytes("020000000001"),
+                        hexBytes("aabbccddeeff"), 6, 1,
+                        Frame.BTM_PREFERRED_CANDIDATE_LIST | Frame.BTM_ABRIDGED
+                                | Frame.BTM_DISASSOC_IMMINENT)));
+        expect(failures, "pmf-invalid", "invalid",
+                Pmf.fromCapabilities(false, true).label);
+        Eap.Info eapInfo = Eap.parse(new byte[]{2, 0, 0, 5, 1});
+        expect(failures, "eap-identity", "Identity",
+                eapInfo == null ? "null" : eapInfo.methodName());
+        expect(failures, "eap-malformed", "null",
+                Boolean.toString(Eap.parse(new byte[]{9, 0, 0, 4}) == null));
+        // SAE Commit build/parse round-trip.
+        byte[] saeScalar = new byte[32];
+        byte[] saeX = new byte[32];
+        byte[] saeY = new byte[32];
+        for (int i = 0; i < 32; i++) {
+            saeScalar[i] = (byte) (i + 1);
+            saeX[i] = (byte) (i + 2);
+            saeY[i] = (byte) (i + 3);
+        }
+        Sae.Commit commit = Sae.parseCommit(Sae.buildCommit(hexBytes("020000000002"),
+                hexBytes("020000000001"), Sae.HUNT_AND_PECK, saeScalar, saeX, saeY, null));
+        expect(failures, "sae-roundtrip", hex(saeX),
+                commit == null ? "null" : hex(commit.elementX));
+        expect(failures, "decloak-strip", "MyAP", DecloakCampaign.stripSuffix("MyAP-5G"));
+        expect(failures, "decloak-candidates", "true", Boolean.toString(
+                DecloakCampaign.candidatesFromSibling("MyAP-5G").contains("MyAP-Guest")));
         return failures.isEmpty() ? null : String.join("; ", failures);
     }
 

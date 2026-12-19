@@ -50,6 +50,11 @@ public final class AccessPoint {
     public long lastSeen = System.currentTimeMillis();
     public int beacons;
 
+    /** PMF posture from the RSN capability bits, including the malformed combination. */
+    public com.opx.oss.engine.dot11.Pmf pmfPosture() {
+        return com.opx.oss.engine.dot11.Pmf.fromCapabilities(pmfCapable, pmfRequired);
+    }
+
     /** A stable, human label for the security row. */
     public String securityLabel() {
         if (hidden) return encryption + " (hidden)";
@@ -68,7 +73,9 @@ public final class AccessPoint {
             json.put("akms", new JSONArray(akms));
             json.put("wpa3", wpa3);
             json.put("transition", transitionMode);
-            json.put("pmf", pmfRequired ? "required" : (pmfCapable ? "capable" : "no"));
+            json.put("pmf", pmfPosture() == com.opx.oss.engine.dot11.Pmf.REQUIRED ? "required"
+                    : pmfPosture() == com.opx.oss.engine.dot11.Pmf.INVALID ? "invalid"
+                    : pmfPosture() == com.opx.oss.engine.dot11.Pmf.OPTIONAL ? "capable" : "no");
             if (pairwiseCipher != null) json.put("cipher", pairwiseCipher);
             JSONArray suites = new JSONArray();
             for (Integer suite : akmSuites) suites.put(suite.intValue());

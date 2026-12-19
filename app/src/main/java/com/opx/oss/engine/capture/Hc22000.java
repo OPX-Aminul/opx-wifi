@@ -31,6 +31,30 @@ public final class Hc22000 {
                 + ssidHex(ssid) + "***" + messagePair;
     }
 
+    /**
+     * FT-PSK PMKID line ({@code WPA*03}): the captured PMKID is PMKR1Name, and the three
+     * mobility identifiers follow the empty ANONCE/EAPOL/MESSAGEPAIR fields.
+     */
+    public static String pmkidFt(String ssid, byte[] pmkr1Name, byte[] bssid, byte[] station,
+                                 byte[] mdid, byte[] r0khid, byte[] r1khid) {
+        if (ssid == null || ssid.isEmpty() || pmkr1Name == null || pmkr1Name.length != 16) {
+            return null;
+        }
+        return "WPA*03*" + hex(pmkr1Name) + "*" + mac(bssid) + "*" + mac(station) + "*"
+                + ssidHex(ssid) + "***" + "*" + hex(mdid) + "*" + hex(r0khid) + "*" + hex(r1khid);
+    }
+
+    /** FT-PSK EAPOL line ({@code WPA*04}): as {@code WPA*02} plus the three FT identifiers. */
+    public static String eapolFt(String ssid, byte[] mic, byte[] bssid, byte[] station,
+                                 byte[] anonce, byte[] eapol, int messagePair,
+                                 byte[] mdid, byte[] r0khid, byte[] r1khid) {
+        if (ssid == null || ssid.isEmpty() || mic == null || mic.length != 16) return null;
+        return "WPA*04*" + hex(mic) + "*" + mac(bssid) + "*" + mac(station) + "*"
+                + ssidHex(ssid) + "*" + hex(anonce) + "*" + hex(eapol) + "*"
+                + String.format(Locale.US, "%02x", (messagePair | NONCE_CORRECTION_BIT) & 0xFF)
+                + "*" + hex(mdid) + "*" + hex(r0khid) + "*" + hex(r1khid);
+    }
+
     public static String eapol(String ssid, byte[] mic, byte[] bssid, byte[] station,
                                byte[] anonce, byte[] eapol, int messagePair) {
         if (ssid == null || ssid.isEmpty() || mic == null || mic.length != 16) return null;

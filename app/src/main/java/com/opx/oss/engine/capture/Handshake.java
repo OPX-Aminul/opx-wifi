@@ -36,6 +36,12 @@ public final class Handshake {
     public byte[] pmkid;
     /** True when the network's AKM is PSK-SHA256, which changes the PMKID hashline's pair field. */
     public boolean sha256;
+    /** True when the network negotiates FT-PSK, which carries PMKR1Name and WPA*03/04 lines. */
+    public boolean ftPsk;
+    /** Mobility domain identifiers from the client's M2, when the AP offered FT-PSK. */
+    public byte[] mdid;
+    public byte[] r0khid;
+    public byte[] r1khid;
     /** Key descriptor version of the MIC frame: 1 TKIP, 2 CCMP, 3 AES-CMAC (PSK-SHA256). */
     public int keyVersion = 2;
 
@@ -56,15 +62,39 @@ public final class Handshake {
         this.station = station;
     }
 
+    /** True when all three FT identifiers are present in the hashcat bounds (MDID 2, KH-IDs 1..48). */
+    public boolean ftComplete() {
+        return mdid != null && mdid.length == 2
+                && r0khid != null && r0khid.length >= 1 && r0khid.length <= 48
+                && r1khid != null && r1khid.length >= 1 && r1khid.length <= 48;
+    }
+
     /** The hashline for the captured PMKID, or {@code null} when there is none. */
     public String pmkidLine() {
         if (pmkid == null || ssid == null || ssid.isEmpty()) return null;
+        if (ftPsk) {
+            // An FT PMKID is PMKR1Name, readable only once an M2 supplied the identifiers.
+            if (!ftComplete()) return null;
+            return Hc22000.pmkidFt(ssid, pmkid, Mac.of(bssid), Mac.of(station),
+                    mdid, r0khid, r1khid);
+        }
         return Hc22000.pmkid(ssid, pmkid, Mac.of(bssid), Mac.of(station), sha256);
     }
 
     /** The hashline for the best crackable pair, or {@code null} while there is none. */
     public String eapolLine() {
         if (ssid == null || ssid.isEmpty()) return null;
+
+        if (ftPsk) {
+            // Hashcat's FT path carries only an M2 of key descriptor 3 with complete
+            // identifiers; every other FT pair is withheld rather than mislabelled WPA*02.
+            if (keyVersion != 3 || !ftComplete()) return null;
+            if (usable(snonce, mic, eapol)) {
+                if (donor(m3Nonce)) return lineFt(mic, m3Nonce, eapol, 0x02);
+                if (donor(m1Nonce)) return lineFt(mic, m1Nonce, eapol, 0x00);
+            }
+            return null;
+        }
 
         // Keystone M2 first: the AP confirmed it in M3, else the client's own challenge.
         if (usable(snonce, mic, eapol)) {
@@ -121,6 +151,11 @@ public final class Handshake {
 
     private String line(byte[] micBytes, byte[] nonce, byte[] payload, int pair) {
         return Hc22000.eapol(ssid, micBytes, Mac.of(bssid), Mac.of(station), nonce, payload, pair);
+    }
+
+    private String lineFt(byte[] micBytes, byte[] nonce, byte[] payload, int pair) {
+        return Hc22000.eapolFt(ssid, micBytes, Mac.of(bssid), Mac.of(station), nonce, payload,
+                pair, mdid, r0khid, r1khid);
     }
 
     /** True when the given copies of a nonce match, for an offline sanity check. */

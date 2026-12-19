@@ -347,7 +347,11 @@
 - [x] **CSA punt:** `Ie.csa()` + `Frame.csaBeacon()`; twin-এ `csa_channel` ও `punt` — декয় চ্যানেলে CSA বীকন, প্রতি ১০ বীকনে broadcast deauth।
 - [x] **WPS PIN ডেটাবেস:** রেফারেন্সের `wps_pindb.py` থেকে জেনারেট করা `assets/wps_pins.json` (**605 OUI PIN, 235 OUI→অ্যালগরিদম, 7 মডেল**) + `engine/crack/WpsPinDb.java` লোডার + `WpsPins.forTarget()`; `targets`-এ `wps_candidates` ও `wps_known`।
 - [x] **SelfCheck:** রুল ও CSA এলিমেন্টের নতুন ভেক্টর।
-- [ ] বাকি: RTL8187 ছাড়া অন্য রেডিও, SAE/PMF/BTM/EAP, অন-এয়ার WPS, Pixie Dust, WEP chopchop, FT হ্যাশলাইন।
+- [ ] বাকি: RTL8187 ছাড়া অন্য রেডিও (driver port — দীর্ঘমেয়াদি, আপাতত Python backend), অন-এয়ার WPS, WEP chopchop। SAE PMK derivation বাদ (long EC port)।
+- [x] **FT হ্যাশলাইন (03/04):** `WpaKeys` FT-R0/R1/PTK derivation, `Eapol` M2 FT identifiers, `Handshake`/`Hc22000` FT lines (keyver-3 M2-only), `Verify`/`CpuCracker` FT path; SelfCheck ভেক্টর।
+- [x] **Pixie Dust (offline, default modes):** `crack/Prng` (glibc TYPE_3 + Ralink LFSR) + `crack/PixieDust` (null/static/ralink/rtl819x); eCos 2^25 sweep বাদ (long/low-yield)। অন-এয়ার WPS এখনো বাকি।
+- [x] **BTM/PMF/EAP/SAE-frame মডিউল:** `Frame.btmRequest` + `Ie.neighborReport`, `Pmf` posture (AccessPoint JSON-এও), `Eap` classifier, `Sae` Commit parse/build (PMK derivation ছাড়া)।
+- [x] **Decloak sibling candidates:** `DecloakCampaign.candidatesFromSibling` + `stripSuffix` (pure logic; on-air sweep wiring বাকি)।
 
 ### M6-পরবর্তী — রেফারেন্স পুনঃঅডিট (dot11 + crack)
 
@@ -359,6 +363,7 @@
 - [x] **ফ্রেম:** deauth-এ unicast ACK NAV `0x013A`, disassoc বিল্ডার, directed probe, assoc listen interval 1, HT Cap IE-র দৈর্ঘ্য ঠিক (২৬ বাইট বডি), CSA-তে ECSA + operating class + secondary offset (`Chan.java`)।
 - [x] **PMKID ক্যাম্পেইন:** PMF/PSK-AKM গেট, আগে Auth (seq 1) তারপর Assoc, M1 এলে terminal + reason-3 deauth, নীরব AP-তে MAC রোটেশন।
 - [x] **SelfCheck:** MD5, HMAC-MD5, AES-CMAC (RFC 4493) ভেক্টর যোগ।
-- [ ] বাকি (এই অডিটেও): WEP chopchop/ফ্র্যাগমেন্টেশন, FT হ্যাশলাইন, decloak-এর sibling-name sweep + auth/assoc, SAE ডাউনগ্রেড, BTM/PMF/EAP মডিউল, অন-এয়ার WPS।
+- [x] উপরের FT/BTM/PMF/EAP/SAE-frame/PixieDust(offline)/decloak-candidates সম্পন্ন (SelfCheck ভেক্টরসহ)।
+- [ ] বাকি (এই অডিটেও): WEP chopchop/ফ্র্যাগমেন্টেশন, decloak-এর on-air sibling sweep + auth/assoc, SAE ডাউনগ্রেড ও PMK derivation, অন-এয়ার WPS।
 
 **বাকি (শুধু অনুমতি পেলে):** APK বিল্ড, রিলিজ, রেডিও টেস্ট।

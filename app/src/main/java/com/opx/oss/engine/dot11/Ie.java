@@ -137,6 +137,26 @@ public final class Ie {
                 (byte) (channel & 0xFF), (byte) Math.max(0, count)};
     }
 
+    /** Neighbor Report element (802.11k, ID 52) naming one candidate BSS for a BTM request. */
+    public static byte[] neighborReport(byte[] bssid, int operatingClass, int channel,
+                                        int preference) {
+        byte[] body = new byte[16];
+        System.arraycopy(bssid, 0, body, 0, 6);
+        // BSSID Information: AP reachability = Reachable (bits 0-1 = 3), little-endian.
+        body[6] = 0x03;
+        body[10] = (byte) operatingClass;
+        body[11] = (byte) channel;
+        body[12] = 0x07; // PHY type HT
+        body[13] = 0x03; // Candidate Preference subelement
+        body[14] = 0x01;
+        body[15] = (byte) preference;
+        byte[] out = new byte[body.length + 2];
+        out[0] = 0x34;
+        out[1] = (byte) body.length;
+        System.arraycopy(body, 0, out, 2, body.length);
+        return out;
+    }
+
     /** Secondary channel offset: 0 = 20 MHz (no secondary), 1 = above, 3 = below. */
     public static byte[] secondaryChannelOffset(int offset) {
         return new byte[]{0x3E, 0x01, (byte) (offset & 0xFF)};

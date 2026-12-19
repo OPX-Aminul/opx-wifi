@@ -36,14 +36,14 @@ public final class HandshakeBook {
     }
 
     /**
-     * Feed one EAPOL-Key. Returns the hashline to write when this frame completed a crackable
-     * pair, else {@code null}.
+     * Feed one EAPOL-Key. Returns the hashlines this frame completed (an FT M2 can finish the
+     * PMKID line and the EAPOL line at once), each exactly once.
      */
-    public synchronized String feed(String bssid, String station, String ssid, Eapol eapol) {
-        if (bssid == null || station == null || eapol == null) return null;
+    public synchronized List<String> feed(String bssid, String station, String ssid, Eapol eapol) {
+        if (bssid == null || station == null || eapol == null) return List.of();
         // A group address is never a station, and a frame to the AP is not part of a client's
         // handshake.
-        if (bssid.equals(station)) return null;
+        if (bssid.equals(station)) return List.of();
 
         String key = bssid + "|" + station;
         Handshake handshake = handshakes.get(key);
@@ -67,6 +67,13 @@ public final class HandshakeBook {
                 handshake.eapol = eapol.withoutMic();
                 handshake.keyVersion = eapol.keyInfo & 0x07;
                 handshake.hasM2 = true;
+                if (eapol.mdid != null && eapol.mdid.length == 2) handshake.mdid = eapol.mdid;
+                if (eapol.r0khid != null && eapol.r0khid.length > 0) {
+                    handshake.r0khid = eapol.r0khid;
+                }
+                if (eapol.r1khid != null && eapol.r1khid.length > 0) {
+                    handshake.r1khid = eapol.r1khid;
+                }
                 break;
             case 3:
                 handshake.m3Nonce = eapol.nonce;
@@ -88,17 +95,19 @@ public final class HandshakeBook {
                 handshake.hasM4 = true;
                 break;
             default:
-                return null;
+                return List.of();
         }
 
-        if (eapol.messageNumber == 1 && handshake.pmkid != null && !emitted.contains(key + "|pmkid")) {
+        List<String> lines = new ArrayList<>(2);
+        if (handshake.pmkid != null && !emitted.contains(key + "|pmkid")) {
             String pmkidLine = handshake.pmkidLine();
-            if (pmkidLine != null && emitted.add(key + "|pmkid")) return pmkidLine;
+            if (pmkidLine != null && emitted.add(key + "|pmkid")) lines.add(pmkidLine);
         }
         String line = handshake.eapolLine();
-        if (line == null) return null;
-        int pair = handshake.eapolPair();
-        if (pair < 0) return null;
-        return emitted.add(key + "|eapol" + pair) ? line : null;
+        if (line != null) {
+            int pair = handshake.eapolPair();
+            if (pair >= 0 && emitted.add(key + "|eapol" + pair)) lines.add(line);
+        }
+        return lines;
     }
 }

@@ -146,6 +146,33 @@ public final class Frame {
         return Mac.concat(header, ssidElement, Ie.rates(channel), Ie.extRates(channel));
     }
 
+    // BTM Request Mode bits (802.11-2020 Figure 9-924).
+    public static final int BTM_PREFERRED_CANDIDATE_LIST = 0x01;
+    public static final int BTM_ABRIDGED = 0x02;
+    public static final int BTM_DISASSOC_IMMINENT = 0x04;
+    public static final int BTM_BSS_TERMINATION_INCLUDED = 0x08;
+    public static final int BTM_ESS_DISASSOC_IMMINENT = 0x10;
+
+    /**
+     * A WNM BSS Transition Management Request (category 10, action 7) steering one station
+     * to a candidate BSS: preferred-candidate-list mode with abridged/disassoc-imminent set,
+     * 255-unit validity interval and preference 255, as the reference builder defaults.
+     */
+    public static byte[] btmRequest(byte[] station, byte[] apBssid, byte[] candidateBssid,
+                                    int candidateChannel, int dialogToken, int mode) {
+        byte[] header = Mac.header(fc0(TYPE_MGMT, SUBTYPE_ACTION), 0, station, apBssid, apBssid);
+        byte[] body = new byte[7];
+        body[0] = 0x0A; // WNM category
+        body[1] = 0x07; // BTM Request action
+        body[2] = (byte) dialogToken;
+        body[3] = (byte) mode;
+        // Disassociation timer (LE16) stays 0; validity interval follows.
+        body[6] = (byte) 0xFF;
+        return Mac.concat(header, body,
+                Ie.neighborReport(candidateBssid, Chan.operatingClass(candidateChannel),
+                        candidateChannel, 255));
+    }
+
     /**
      * An association request carrying the client's RSN element: the frame whose answer (or
      * whose M1) starts the four-way handshake the PMKID attack reads.

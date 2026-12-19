@@ -72,13 +72,20 @@ public final class CpuCracker {
                 }
                 boolean found = handshake.mic != null
                         ? Verify.pmk(handshake, pmk)
-                        : java.util.Arrays.equals(
-                                handshake.sha256
-                                        ? WpaKeys.pmkidSha256(pmk, Mac.of(handshake.bssid),
-                                                Mac.of(handshake.station))
-                                        : WpaKeys.pmkid(pmk, Mac.of(handshake.bssid),
-                                                Mac.of(handshake.station)),
-                                handshake.pmkid);
+                        : (handshake.ftPsk && handshake.ftComplete()
+                                ? java.util.Arrays.equals(
+                                        WpaKeys.ftPmkR1Name(pmk,
+                                                handshake.ssid.getBytes(StandardCharsets.UTF_8),
+                                                handshake.mdid, handshake.r0khid,
+                                                handshake.r1khid, Mac.of(handshake.station)),
+                                        handshake.pmkid)
+                                : java.util.Arrays.equals(
+                                        handshake.sha256
+                                                ? WpaKeys.pmkidSha256(pmk, Mac.of(handshake.bssid),
+                                                        Mac.of(handshake.station))
+                                                : WpaKeys.pmkid(pmk, Mac.of(handshake.bssid),
+                                                        Mac.of(handshake.station)),
+                                        handshake.pmkid));
                 if (found) {
                     return new Match(candidate, handshake, tried,
                             System.currentTimeMillis() - start);

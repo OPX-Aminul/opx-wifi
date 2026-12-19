@@ -44,7 +44,23 @@ public final class Verify {
     public static boolean pmk(Handshake handshake, byte[] pmk) {
         if (handshake == null || pmk == null || pmk.length != 32) return false;
         if (handshake.mic == null || handshake.eapol == null) return false;
-        byte[] kck = WpaKeys.kck(pmk, Mac.of(handshake.bssid), Mac.of(handshake.station),
+        byte[] apMac = Mac.of(handshake.bssid);
+        byte[] staMac = Mac.of(handshake.station);
+        if (handshake.ftPsk) {
+            // FT-PSK: PMK -> PMK-R0 -> PMK-R1 -> FT-PTK; the 4-way PTK never applies.
+            if (!handshake.ftComplete() || handshake.ssid == null || handshake.ssid.isEmpty()) {
+                return false;
+            }
+            byte[][] r0 = WpaKeys.ftPmkR0(pmk,
+                    handshake.ssid.getBytes(StandardCharsets.UTF_8),
+                    handshake.mdid, handshake.r0khid, staMac);
+            byte[] pmkR1 = WpaKeys.ftPmkR1(r0[0], handshake.r1khid, staMac);
+            byte[] kck = WpaKeys.ftPtk(pmkR1, handshake.snonce, handshake.anonce,
+                    apMac, staMac, 16);
+            return Arrays.equals(WpaKeys.mic(kck, handshake.eapol, handshake.keyVersion),
+                    handshake.mic);
+        }
+        byte[] kck = WpaKeys.kck(pmk, apMac, staMac,
                 handshake.anonce, handshake.snonce, handshake.keyVersion);
         return Arrays.equals(WpaKeys.mic(kck, handshake.eapol, handshake.keyVersion),
                 handshake.mic);

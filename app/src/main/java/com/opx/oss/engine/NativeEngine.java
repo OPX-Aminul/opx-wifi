@@ -405,11 +405,18 @@ public final class NativeEngine {
         AccessPoint ap = scan.get(bssid);
         String ssid = ap == null ? "" : ap.ssid;
         Handshake known = handshakes.get(bssid, station);
-        if (known != null && ap != null) known.sha256 = ap.akms.contains("PSK-SHA256");
-        String line = handshakes.feed(bssid, station, ssid, eapol);
+        if (known != null && ap != null) {
+            known.sha256 = ap.akms.contains("PSK-SHA256");
+            known.ftPsk = ap.akms.contains("FT-PSK");
+        }
+        java.util.List<String> lines = handshakes.feed(bssid, station, ssid, eapol);
         Handshake stored = handshakes.get(bssid, station);
-        if (stored != null && ap != null) stored.sha256 = ap.akms.contains("PSK-SHA256");
-        if (line == null) return;
+        if (stored != null && ap != null) {
+            stored.sha256 = ap.akms.contains("PSK-SHA256");
+            stored.ftPsk = ap.akms.contains("FT-PSK");
+        }
+        if (lines.isEmpty()) return;
+        for (String line : lines) {
         if (wifi4Attached) {
             // wifi4's AP watcher owns the vault while it holds the card: it writes the
             // aggregate .hc22000 file next to the recovered keys, so a second copy here would
@@ -424,6 +431,7 @@ public final class NativeEngine {
                     .put("bssid", bssid).put("count", Vault.list(context).size()));
         } catch (Exception e) {
             error("cannot save the capture: " + e.getMessage());
+        }
         }
     }
 

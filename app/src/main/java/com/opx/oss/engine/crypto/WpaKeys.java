@@ -159,6 +159,78 @@ public final class WpaKeys {
         return out;
     }
 
+    // ------------------------------------------------------------ FT-PSK (802.11r)
+
+    private static byte[] concatAll(byte[]... parts) {
+        int total = 0;
+        for (byte[] part : parts) total += part.length;
+        byte[] out = new byte[total];
+        int at = 0;
+        for (byte[] part : parts) {
+            System.arraycopy(part, 0, out, at, part.length);
+            at += part.length;
+        }
+        return out;
+    }
+
+    private static byte[] first16(byte[] data) {
+        byte[] out = new byte[16];
+        System.arraycopy(data, 0, out, 0, 16);
+        return out;
+    }
+
+    /**
+     * PMK-R0 and PMKR0Name from the PMK (XXKey): KDF-SHA256 over "FT-R0" with the SSID,
+     * MDID, R0KH-ID and station MAC as context (384 bits: 256 key + 128 name salt).
+     */
+    public static byte[][] ftPmkR0(byte[] pmk, byte[] ssid, byte[] mdid, byte[] r0khid,
+                                   byte[] staMac) {
+        byte[] context = concatAll(new byte[]{(byte) ssid.length}, ssid, mdid,
+                new byte[]{(byte) r0khid.length}, r0khid, staMac);
+        byte[] keyData = kdfSha256(pmk, "FT-R0".getBytes(StandardCharsets.US_ASCII),
+                context, 384);
+        byte[] nameSalt = new byte[16];
+        System.arraycopy(keyData, 32, nameSalt, 0, 16);
+        byte[] pmkR0Name = first16(Sha256.digest(concatAll(
+                "FT-R0N".getBytes(StandardCharsets.US_ASCII), nameSalt)));
+        byte[] pmkR0 = new byte[32];
+        System.arraycopy(keyData, 0, pmkR0, 0, 32);
+        return new byte[][]{pmkR0, pmkR0Name};
+    }
+
+    /** PMK-R1 from PMK-R0: KDF-SHA256 over "FT-R1" with R1KH-ID || station MAC (256 bits). */
+    public static byte[] ftPmkR1(byte[] pmkR0, byte[] r1khid, byte[] staMac) {
+        return kdfSha256(pmkR0, "FT-R1".getBytes(StandardCharsets.US_ASCII),
+                concatAll(r1khid, staMac), 256);
+    }
+
+    /** PMKR1Name: SHA256("FT-R1N" || PMKR0Name || R1KH-ID || STA) truncated to 128 bits. */
+    public static byte[] ftPmkR1Name(byte[] pmkR0Name, byte[] r1khid, byte[] staMac) {
+        return first16(Sha256.digest(concatAll(
+                "FT-R1N".getBytes(StandardCharsets.US_ASCII), pmkR0Name, r1khid, staMac)));
+    }
+
+    /** PMKR1Name straight from a candidate PMK, for checking a captured FT PMKID. */
+    public static byte[] ftPmkR1Name(byte[] pmk, byte[] ssid, byte[] mdid, byte[] r0khid,
+                                     byte[] r1khid, byte[] staMac) {
+        byte[][] r0 = ftPmkR0(pmk, ssid, mdid, r0khid, staMac);
+        return ftPmkR1Name(r0[1], r1khid, staMac);
+    }
+
+    /**
+     * The FT PTK's first {@code length} octets (KCK first): KDF-SHA256 over "FT-PTK" with
+     * SNonce || ANonce || AP MAC || STA MAC in fixed order (unlike the 4-way PTK).
+     */
+    public static byte[] ftPtk(byte[] pmkR1, byte[] snonce, byte[] anonce, byte[] apMac,
+                               byte[] staMac, int length) {
+        byte[] context = concatAll(snonce, anonce, apMac, staMac);
+        byte[] full = kdfSha256(pmkR1, "FT-PTK".getBytes(StandardCharsets.US_ASCII),
+                context, 384);
+        byte[] out = new byte[length];
+        System.arraycopy(full, 0, out, 0, Math.min(length, full.length));
+        return out;
+    }
+
     /** PMKID (AKM 2): HMAC-SHA1-128(PMK, "PMK Name" || AP || STA). */
     public static byte[] pmkid(byte[] pmk, byte[] aa, byte[] spa) {
         byte[] name = "PMK Name".getBytes(StandardCharsets.US_ASCII);

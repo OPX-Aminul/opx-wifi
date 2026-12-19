@@ -28,9 +28,14 @@ public final class Eapol {
     public final byte[] keyData;
     public final int messageNumber;
     public final byte[] pmkid;
+    /** FT identifiers from the Mobility Domain (54) / FT (55) elements in M2 key data. */
+    public final byte[] mdid;
+    public final byte[] r0khid;
+    public final byte[] r1khid;
 
     private Eapol(byte[] frame, int keyInfo, long replay, byte[] nonce, byte[] mic,
-                  byte[] keyData, int messageNumber, byte[] pmkid) {
+                  byte[] keyData, int messageNumber, byte[] pmkid,
+                  byte[] mdid, byte[] r0khid, byte[] r1khid) {
         this.frame = frame;
         this.keyInfo = keyInfo;
         this.replay = replay;
@@ -39,6 +44,9 @@ public final class Eapol {
         this.keyData = keyData;
         this.messageNumber = messageNumber;
         this.pmkid = pmkid;
+        this.mdid = mdid;
+        this.r0khid = r0khid;
+        this.r1khid = r1khid;
     }
 
     /**
@@ -70,8 +78,10 @@ public final class Eapol {
 
         int messageNumber = classify(keyInfo, keyData.length);
         byte[] pmkid = extractPmkid(keyData);
+        byte[][] ft = extractFtIdentifiers(keyData);
         return new Eapol(slice(frame, start, Math.min(end, frame.length) - start),
-                keyInfo, replay, nonce, mic, keyData, messageNumber, pmkid);
+                keyInfo, replay, nonce, mic, keyData, messageNumber, pmkid,
+                ft[0], ft[1], ft[2]);
     }
 
     /**
@@ -109,6 +119,44 @@ public final class Eapol {
             i = end;
         }
         return null;
+    }
+
+    /**
+     * (MDID, R0KH-ID, R1KH-ID) from the Mobility Domain element (54) and the FT element (55:
+     * 82-byte fixed part, then subelements 1 = R1KH-ID, 3 = R0KH-ID) in the key data.
+     * Empty arrays when absent, as the reference parser reports them.
+     */
+    private static byte[][] extractFtIdentifiers(byte[] keyData) {
+        byte[] mdid = new byte[0];
+        byte[] r0khid = new byte[0];
+        byte[] r1khid = new byte[0];
+        int i = 0;
+        while (i + 2 <= keyData.length) {
+            int id = keyData[i] & 0xFF;
+            int length = keyData[i + 1] & 0xFF;
+            int end = i + 2 + length;
+            if (end > keyData.length) break;
+            if (id == 54 && length == 3) {
+                mdid = slice(keyData, i + 2, 2);
+            } else if (id == 55 && length >= 82) {
+                int offset = i + 2 + 82;
+                int valueEnd = i + 2 + length;
+                while (offset + 2 <= valueEnd) {
+                    int subId = keyData[offset] & 0xFF;
+                    int subLength = keyData[offset + 1] & 0xFF;
+                    int subEnd = offset + 2 + subLength;
+                    if (subEnd > valueEnd) break;
+                    if (subId == 1) {
+                        r1khid = slice(keyData, offset + 2, subLength);
+                    } else if (subId == 3) {
+                        r0khid = slice(keyData, offset + 2, subLength);
+                    }
+                    offset = subEnd;
+                }
+            }
+            i = end;
+        }
+        return new byte[][]{mdid, r0khid, r1khid};
     }
 
     /**
