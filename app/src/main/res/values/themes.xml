@@ -9,7 +9,6 @@
         <item name="colorOnPrimaryContainer">@color/sig_amber</item>
         <item name="colorPrimaryDark">@color/sig_canvas</item>
         <item name="colorPrimaryVariant">@color/sig_amber</item>
-        <item name="colorOnPrimaryVariant">@color/sig_on_amber</item>
         <item name="colorSecondary">@color/sig_amber</item>
         <item name="colorSecondaryVariant">@color/sig_blue</item>
         <item name="colorOnSecondary">@color/sig_on_amber</item>
