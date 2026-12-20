@@ -10,7 +10,9 @@ The bridge is registered from Java (``opx_wifi4.set_gpu_bridge``) once the devic
 has a GLES 3 context with floating-point render targets; without one the tool reports
 itself unavailable with the reason, and the CPU cracker stays the default.
 """
+import json
 import logging
+import time
 
 from wifi4.crack import wpa_psk
 from wifi4.vault.tools import cpu_crack
@@ -22,6 +24,11 @@ logger = logging.getLogger(__name__)
 
 #: Candidates per GPU batch: one fragment each, one readback per batch.
 BATCH = 1024
+#: The two load modes: Medium keeps batches small with a short rest between them so the
+#: phone's screen keeps drawing; High runs big batches back to back for top speed.
+MEDIUM_BATCH = 64
+HIGH_BATCH = BATCH
+MEDIUM_REST_S = 0.05
 
 _provider = None
 _available = False
@@ -39,6 +46,34 @@ def set_provider(provider, available, reason=""):
 def availability():
     """``(available, reason)`` for the app's ``crack_tools`` event."""
     return _available, _reason
+
+
+def device_info() -> dict:
+    """The Java bridge's hardware guess: ``ram_mb``, ``cores``, ``gpu``, ``tier``."""
+    provider = _provider
+    if provider is None:
+        return {}
+    try:
+        text = provider.deviceInfo()
+        info = json.loads(str(text)) if text else {}
+        return info if isinstance(info, dict) else {}
+    except Exception:
+        return {}
+
+
+def profiles() -> list[dict]:
+    """The two GPU modes offered to the user, with Medium always recommended."""
+    tier = str(device_info().get("tier") or "").lower()
+    if tier == "low":
+        high_desc = "Maximum speed · May lag heavily on this phone"
+    else:
+        high_desc = "Maximum speed · Phone may lag or get hot"
+    return [
+        {"id": "medium", "label": "Medium", "recommended": True,
+         "description": "Smooth screen · Runs cooler"},
+        {"id": "high", "label": "High", "recommended": False,
+         "description": high_desc},
+    ]
 
 
 def _bridge_reason(provider) -> str:
@@ -74,9 +109,22 @@ class GpuCrackTool(CpuCrackTool):
     description = "GPU cracker (GLES 3.0 shader, WPA/WPA2/PMKID)"
     capabilities = ToolCapability.KILLABLE | ToolCapability.SINGLETON
 
+    def __init__(self) -> None:
+        super().__init__()
+        self._batch = MEDIUM_BATCH
+        self._rest = MEDIUM_REST_S
+
     def auto_crack_config(self):
         # Auto-crack stays on the CPU cracker: the GPU tool is only run when chosen.
         return None
+
+    def _start_wordlist(self, job, queue) -> None:
+        mode = str((job.config or {}).get("gpu_mode") or "medium").strip().lower()
+        if mode == "high":
+            self._batch, self._rest = HIGH_BATCH, 0.0
+        else:
+            self._batch, self._rest = MEDIUM_BATCH, MEDIUM_REST_S
+        super()._start_wordlist(job, queue)
 
     def _crack(self, run: _WordlistRun) -> None:
         try:
@@ -92,11 +140,13 @@ class GpuCrackTool(CpuCrackTool):
                 if run.stop_requested.is_set():
                     return
                 batch.append(psk)
-                if len(batch) >= BATCH:
+                if len(batch) >= self._batch:
                     self._flush(provider, batch, run)
                     batch.clear()
                     if not run.lines_by_essid:
                         return
+                    if self._rest > 0:
+                        time.sleep(self._rest)
             if batch:
                 self._flush(provider, batch, run)
             run.exhausted = True

@@ -351,6 +351,15 @@
     <string name="hc_tool">TOOL</string>
     <string name="hc_tool_cpu">CPU Crack</string>
     <string name="hc_tool_gpu">GPU Crack</string>
+    <string name="hc_gpu_mode">GPU MODE</string>
+    <string name="hc_gpu_device">Checking this phone…</string>
+    <string name="hc_gpu_device_found">Detected: %1$s</string>
+    <string name="hc_gpu_recommended">Recommended</string>
+    <string name="hc_gpu_mode_medium">Medium · Recommended</string>
+    <string name="hc_gpu_mode_medium_desc">Smooth screen · Runs cooler</string>
+    <string name="hc_gpu_mode_high">High</string>
+    <string name="hc_gpu_mode_high_desc">Maximum speed · Phone may lag or get hot</string>
+    <string name="hc_gpu_mode_high_weak">Maximum speed · May lag heavily on this phone</string>
     <string name="hc_tool_ap">AP</string>
     <string name="hc_tool_ap_desc">Host a twin AP and verify the password a client submits</string>
     <string name="hc_ap_name">AP NAME</string>

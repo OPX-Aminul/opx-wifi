@@ -520,6 +520,8 @@ def crack_tools():
          "description": "GPU cracker (GLES 3.0 shader, WPA/WPA2/PMKID)",
          "available": gpu_available,
          "reason": "" if gpu_available else (gpu_reason or "GPU cracker is not available on this device"),
+         "profiles": gpu_crack.profiles() if gpu_available else [],
+         "device": gpu_crack.device_info() if gpu_available else {},
          "default_passwords": default_passwords},
         {"tool": "hashcat", "label": "Hashcat",
          "description": "Hashcat -m 22000", "available": bool(hashcat_path),
@@ -530,7 +532,7 @@ def crack_tools():
 
 
 def crack_start(capture, tool="cpu_crack", wordlists=None, default_passwords=True,
-                ssid_passwords=True, probed_ssids=False):
+                ssid_passwords=True, probed_ssids=False, gpu_mode="medium"):
     """Queue one of wifi4's cracking jobs for a saved capture."""
     global _job_id
     from wifi4.crack.hc22000_format import read_hc22000
@@ -555,6 +557,7 @@ def crack_start(capture, tool="cpu_crack", wordlists=None, default_passwords=Tru
         "default_passwords": bool(default_passwords),
         "ap_ssid_passwords": bool(ssid_passwords),
         "probed_ssid_passwords": bool(probed_ssids),
+        "gpu_mode": "high" if str(gpu_mode or "").strip().lower() == "high" else "medium",
         "extra_passwords": [],
     }
     if probed_ssids:

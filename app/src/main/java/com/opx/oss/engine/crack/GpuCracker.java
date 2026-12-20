@@ -47,6 +47,7 @@ public final class GpuCracker {
 
     private boolean ready;
     private String error;
+    private String renderer = "";
 
     public GpuCracker(String fragmentShader) {
         this.fragmentShader = fragmentShader;
@@ -74,6 +75,11 @@ public final class GpuCracker {
 
     public synchronized String error() {
         return error;
+    }
+
+    /** The GPU's reported renderer name (empty before the context is built). */
+    public synchronized String renderer() {
+        return renderer;
     }
 
     public synchronized void close() {
@@ -163,6 +169,8 @@ public final class GpuCracker {
         if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
             throw new IllegalStateException("the GPU context could not be made current");
         }
+        String name = GLES20.glGetString(GLES20.GL_RENDERER);
+        renderer = name == null ? "" : name;
         String extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS);
         if (extensions == null || !extensions.contains("GL_EXT_color_buffer_float")) {
             throw new IllegalStateException("this GPU cannot render to floating-point targets");

@@ -315,7 +315,8 @@ public final class WifiBridge {
      * candidates and the SSIDs nearby clients probed for this session.
      */
     public void crack(String capture, String tool, List<String> wordlists,
-                      boolean defaultPasswords, boolean ssidPasswords, boolean probedSsids) {
+                      boolean defaultPasswords, boolean ssidPasswords, boolean probedSsids,
+                      String gpuMode) {
         JSONObject command = json("cmd", "crack");
         try {
             command.put("capture", capture);
@@ -324,6 +325,7 @@ public final class WifiBridge {
             command.put("default_passwords", defaultPasswords);
             command.put("ssid_passwords", ssidPasswords);
             command.put("probed_ssids", probedSsids);
+            command.put("gpu_mode", gpuMode);
         } catch (JSONException ignored) {
             // Every key above is a plain value, so this cannot fail.
         }

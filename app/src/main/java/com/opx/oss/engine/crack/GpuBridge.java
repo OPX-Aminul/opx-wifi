@@ -1,6 +1,9 @@
 package com.opx.oss.engine.crack;
 
+import android.app.ActivityManager;
 import android.content.Context;
+
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -15,10 +18,13 @@ public final class GpuBridge {
 
     private static final String SHADER_ASSET = "gpu_crack_frag.glsl";
 
+    private final Context context;
     private final GpuCracker gpu;
     private String loadError;
 
     public GpuBridge(Context context) {
+        Context app = context.getApplicationContext();
+        this.context = app != null ? app : context;
         String source = null;
         try (InputStream in = context.getAssets().open(SHADER_ASSET)) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -48,6 +54,43 @@ public final class GpuBridge {
         if (gpu.isReady()) return "";
         String error = gpu.error();
         return error == null ? "GPU cracker is not available on this device" : error;
+    }
+
+    /**
+     * This phone's hardware, as JSON: {"ram_mb", "cores", "gpu", "tier"}. The tier is a
+     * guess from RAM, cores and the GPU name ("high", "medium" or "low") and picks how
+     * strongly the GPU cracker suggests its two load modes; no test load is run.
+     */
+    public String deviceInfo() {
+        int ramMb = 0;
+        try {
+            ActivityManager manager =
+                    (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (manager != null) {
+                ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+                manager.getMemoryInfo(memory);
+                ramMb = (int) (memory.totalMem / (1024L * 1024L));
+            }
+        } catch (RuntimeException ignored) {
+            // RAM is only a hint; the modes still work without it.
+        }
+        int cores = Runtime.getRuntime().availableProcessors();
+        String gpuName = gpu == null ? "" : gpu.renderer();
+        String tier;
+        if (ramMb >= 6144 && cores >= 8) {
+            tier = "high";
+        } else if (ramMb >= 4096 && cores >= 6) {
+            tier = "medium";
+        } else {
+            tier = "low";
+        }
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ram_mb", ramMb).put("cores", cores).put("gpu", gpuName).put("tier", tier);
+        } catch (Exception ignored) {
+            // Plain values only.
+        }
+        return out.toString();
     }
 
     /**

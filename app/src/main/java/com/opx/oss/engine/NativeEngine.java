@@ -1325,7 +1325,8 @@ public final class NativeEngine {
                     wordlists == null ? "[]" : wordlists.toString(),
                     command.optBoolean("default_passwords", true),
                     command.optBoolean("ssid_passwords", true),
-                    command.optBoolean("probed_ssids", false));
+                    command.optBoolean("probed_ssids", false),
+                    command.optString("gpu_mode", "medium"));
         } catch (Throwable failed) {
             // No wifi4 backend here: the Java cracker is the fallback.
             AppLog.error("OpxEngine", failed);

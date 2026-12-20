@@ -68,6 +68,14 @@ final class CrackDialog {
     private final MaterialCardView cpuCard;
     private final MaterialCardView hashcatCard;
     private final MaterialCardView apCard;
+    private final LinearLayout gpuSection;
+    private final MaterialCardView gpuMediumCard;
+    private final MaterialCardView gpuHighCard;
+    private final TextView gpuDevice;
+    private final TextView gpuMediumTitle;
+    private final TextView gpuMediumDesc;
+    private final TextView gpuHighTitle;
+    private final TextView gpuHighDesc;
     private final LinearLayout apOptions;
     private final Spinner apIface;
     private final List<String> apIfaceNames = new ArrayList<>();
@@ -98,6 +106,8 @@ final class CrackDialog {
     private boolean gpuAvailable;
     private boolean gpuSeen;
     private String gpuReason = "";
+    /** "medium" (recommended) or "high"; chosen before a GPU crack starts. */
+    private String gpuMode = "medium";
     private ApListener apListener;
     private TemplateListener templateListener;
     private String apTemplatePath = "";
@@ -123,6 +133,14 @@ final class CrackDialog {
         cpuCard = content.findViewById(R.id.hc_tool_cpu);
         hashcatCard = content.findViewById(R.id.hc_tool_hashcat);
         apCard = content.findViewById(R.id.hc_tool_ap);
+        gpuSection = content.findViewById(R.id.hc_gpu_section);
+        gpuMediumCard = content.findViewById(R.id.hc_gpu_medium);
+        gpuHighCard = content.findViewById(R.id.hc_gpu_high);
+        gpuDevice = content.findViewById(R.id.hc_gpu_device);
+        gpuMediumTitle = content.findViewById(R.id.hc_gpu_medium_title);
+        gpuMediumDesc = content.findViewById(R.id.hc_gpu_medium_desc);
+        gpuHighTitle = content.findViewById(R.id.hc_gpu_high_title);
+        gpuHighDesc = content.findViewById(R.id.hc_gpu_high_desc);
         apOptions = content.findViewById(R.id.hc_ap_options);
         apIface = content.findViewById(R.id.hc_ap_iface);
         apName = content.findViewById(R.id.hc_ap_name);
@@ -173,6 +191,14 @@ final class CrackDialog {
 
         cpuCard.setOnClickListener(v -> selectTool("cpu_crack"));
         apCard.setOnClickListener(v -> selectTool("ap"));
+        gpuMediumCard.setOnClickListener(v -> {
+            gpuMode = "medium";
+            tintGpuModes();
+        });
+        gpuHighCard.setOnClickListener(v -> {
+            gpuMode = "high";
+            tintGpuModes();
+        });
         hashcatCard.setOnClickListener(v -> {
             if (gpuAvailable) selectTool(gpuTool);
             else if (!gpuReason.isEmpty()) Toast.makeText(context, gpuReason, Toast.LENGTH_SHORT).show();
@@ -276,7 +302,17 @@ final class CrackDialog {
         sourcesTitle.setVisibility(ap ? View.GONE : View.VISIBLE);
         sourcesGroup.setVisibility(ap ? View.GONE : View.VISIBLE);
         wordlistCard.setVisibility(ap ? View.GONE : View.VISIBLE);
+        gpuSection.setVisibility("gpu_crack".equals(name) || "hashcat".equals(name)
+                ? View.VISIBLE : View.GONE);
+        tintGpuModes();
         run.setText(ap ? R.string.hc_ap_start : R.string.hc_run);
+    }
+
+    /** Highlight Medium or High depending on the current tool and choice. */
+    private void tintGpuModes() {
+        boolean gpu = "gpu_crack".equals(tool) || "hashcat".equals(tool);
+        tint(gpuMediumCard, gpu && "medium".equals(gpuMode));
+        tint(gpuHighCard, gpu && "high".equals(gpuMode));
     }
 
     private void tint(MaterialCardView card, boolean selected) {
@@ -322,7 +358,7 @@ final class CrackDialog {
         run.setEnabled(false);
         WifiBridge.get(context).crack(capture.optString("id"), tool, wordlists,
                 defaultPasswords.isChecked(), ssidPasswords.isChecked(),
-                probedPasswords.isChecked());
+                probedPasswords.isChecked(), gpuMode);
     }
 
     /** Every engine event while this dialog is open. */
@@ -345,6 +381,7 @@ final class CrackDialog {
                     gpuReason = entry.optString("reason", "");
                     hashcatDesc.setText(gpuAvailable ? description : gpuReason);
                     hashcatCard.setAlpha(gpuAvailable ? 1f : 0.45f);
+                    applyGpuProfiles(entry);
                 }
                 JSONObject defaults = entry.optJSONObject("default_passwords");
                 if (defaults != null) {
@@ -402,6 +439,52 @@ final class CrackDialog {
                 showResults(false, message.isEmpty()
                         ? context.getString(R.string.hc_done_fail) : message,
                         context.getString(R.string.hc_done_fail));
+            }
+        }
+    }
+
+    /** Fill the two GPU mode cards and the detected-phone line from the engine reply. */
+    private void applyGpuProfiles(JSONObject entry) {
+        JSONArray profiles = entry.optJSONArray("profiles");
+        if (profiles != null) {
+            for (int p = 0; p < profiles.length(); p++) {
+                JSONObject profile = profiles.optJSONObject(p);
+                if (profile == null) continue;
+                String id = profile.optString("id");
+                String label = profile.optString("label", "");
+                String description = profile.optString("description", "");
+                if ("medium".equals(id)) {
+                    if (!label.isEmpty()) {
+                        gpuMediumTitle.setText(String.format("%s · %s", label,
+                                context.getString(R.string.hc_gpu_recommended)));
+                    }
+                    if (!description.isEmpty()) gpuMediumDesc.setText(description);
+                } else if ("high".equals(id)) {
+                    if (!label.isEmpty()) gpuHighTitle.setText(label);
+                    if (!description.isEmpty()) gpuHighDesc.setText(description);
+                }
+            }
+        }
+        JSONObject device = entry.optJSONObject("device");
+        if (device != null && device.length() > 0) {
+            StringBuilder parts = new StringBuilder();
+            int ramMb = device.optInt("ram_mb");
+            if (ramMb > 0) {
+                parts.append(String.format(Locale.US, "%.0f GB RAM", ramMb / 1024.0));
+            }
+            int cores = device.optInt("cores");
+            if (cores > 0) {
+                if (parts.length() > 0) parts.append(" · ");
+                parts.append(cores).append(" cores");
+            }
+            String gpuName = device.optString("gpu", "");
+            if (!gpuName.isEmpty()) {
+                if (parts.length() > 0) parts.append(" · ");
+                parts.append(gpuName);
+            }
+            if (parts.length() > 0) {
+                gpuDevice.setText(context.getString(R.string.hc_gpu_device_found,
+                        parts.toString()));
             }
         }
     }
