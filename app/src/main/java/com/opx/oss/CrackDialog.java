@@ -93,8 +93,11 @@ final class CrackDialog {
     private String tool = "cpu_crack";
     private String wordlistPath = "";
     private boolean running;
-    private boolean hashcatAvailable;
-    private String hashcatReason = "";
+    /** The GPU card's tool id: "gpu_crack" when the phone's shader cracker is offered. */
+    private String gpuTool = "gpu_crack";
+    private boolean gpuAvailable;
+    private boolean gpuSeen;
+    private String gpuReason = "";
     private ApListener apListener;
     private TemplateListener templateListener;
     private String apTemplatePath = "";
@@ -171,8 +174,8 @@ final class CrackDialog {
         cpuCard.setOnClickListener(v -> selectTool("cpu_crack"));
         apCard.setOnClickListener(v -> selectTool("ap"));
         hashcatCard.setOnClickListener(v -> {
-            if (hashcatAvailable) selectTool("hashcat");
-            else if (!hashcatReason.isEmpty()) Toast.makeText(context, hashcatReason, Toast.LENGTH_SHORT).show();
+            if (gpuAvailable) selectTool(gpuTool);
+            else if (!gpuReason.isEmpty()) Toast.makeText(context, gpuReason, Toast.LENGTH_SHORT).show();
         });
         wordlistCard.setOnClickListener(v -> {
             if (listener != null) listener.onPickWordlist();
@@ -266,7 +269,7 @@ final class CrackDialog {
         tool = name;
         boolean ap = "ap".equals(name);
         tint(cpuCard, "cpu_crack".equals(name));
-        tint(hashcatCard, "hashcat".equals(name));
+        tint(hashcatCard, "gpu_crack".equals(name) || "hashcat".equals(name));
         tint(apCard, ap);
         // AP mode has no password sources: the client supplies the password to the portal.
         apOptions.setVisibility(ap ? View.VISIBLE : View.GONE);
@@ -333,13 +336,15 @@ final class CrackDialog {
                 if (entry == null) continue;
                 String id = entry.optString("tool");
                 String description = entry.optString("description", "");
-                if ("hashcat".equals(id)) {
-                    hashcatAvailable = entry.optBoolean("available");
-                    hashcatReason = entry.optString("reason", "");
-                    hashcatDesc.setText(hashcatAvailable ? description : hashcatReason);
-                    hashcatCard.setAlpha(hashcatAvailable ? 1f : 0.45f);
-                } else if ("cpu_crack".equals(id)) {
+                if ("cpu_crack".equals(id)) {
                     cpuDesc.setText(description);
+                } else if ("gpu_crack".equals(id) || ("hashcat".equals(id) && !gpuSeen)) {
+                    gpuSeen = true;
+                    gpuTool = id;
+                    gpuAvailable = entry.optBoolean("available");
+                    gpuReason = entry.optString("reason", "");
+                    hashcatDesc.setText(gpuAvailable ? description : gpuReason);
+                    hashcatCard.setAlpha(gpuAvailable ? 1f : 0.45f);
                 }
                 JSONObject defaults = entry.optJSONObject("default_passwords");
                 if (defaults != null) {
@@ -365,12 +370,16 @@ final class CrackDialog {
                 progress.setIndeterminate(true);
             } else {
                 progress.setIndeterminate(false);
-                progress.setProgressCompat((int) Math.max(0, Math.min(100, percent)), true);
+                progress.setProgressCompat(
+                        (int) Math.round(Math.max(0, Math.min(100, percent))), true);
             }
             String message = event.optString("message", "");
             String detail = event.optString("detail", "");
-            status.setText(detail.isEmpty() ? message
-                    : String.format("%s · %s", message, detail));
+            String shown = message;
+            if (!detail.isEmpty() && !message.contains(detail)) {
+                shown = message.isEmpty() ? detail : String.format("%s · %s", message, detail);
+            }
+            status.setText(shown);
         } else if ("crack_done".equals(name)) {
             if (!event.optString("capture").equals(capture.optString("id"))) return;
             running = false;

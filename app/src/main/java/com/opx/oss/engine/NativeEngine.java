@@ -18,6 +18,7 @@ import com.opx.oss.engine.attacks.WepCampaign;
 import com.opx.oss.engine.capture.Handshake;
 import com.opx.oss.engine.capture.Verify;
 import com.opx.oss.engine.crack.CpuCracker;
+import com.opx.oss.engine.crack.GpuBridge;
 import com.opx.oss.engine.crack.WpsPinDb;
 import com.opx.oss.engine.crack.WpsPins;
 import com.opx.oss.engine.chips.WifiChip;
@@ -71,6 +72,8 @@ public final class NativeEngine {
         return thread;
     });
     private volatile boolean cracking;
+    /** The phone-GPU cracker bridge the Python gpu_crack tool calls; built on first crack tools query. */
+    private volatile GpuBridge gpuBridge;
     private final java.util.Set<String> silenced =
             java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     private volatile WifiChip chip;
@@ -471,6 +474,7 @@ public final class NativeEngine {
             return;
         }
         String bssid = command.optString("bssid");
+        String captureId = command.optString("capture");
         java.util.List<Handshake> targets = new java.util.ArrayList<>();
         for (Handshake handshake : handshakes.list()) {
             if (!bssid.isEmpty() && !bssid.equalsIgnoreCase(handshake.bssid)) continue;
@@ -501,7 +505,7 @@ public final class NativeEngine {
 
         cracking = true;
         JSONObject started = event("crack_started");
-        started.put("targets", targets.size()).put("total", total);
+        started.put("capture", captureId).put("targets", targets.size()).put("total", total);
         emit(started);
 
         java.util.Iterator<String> source = candidates;
@@ -512,8 +516,13 @@ public final class NativeEngine {
                         (tried, all, candidate) -> {
                             JSONObject progress = event("crack_progress");
                             try {
-                                progress.put("tried", tried).put("total", all)
-                                        .put("percent", all > 0 ? (tried * 100) / all : -1)
+                                progress.put("capture", captureId)
+                                        .put("tried", tried).put("total", all)
+                                        .put("percent", all > 0
+                                                ? Math.round(tried * 1000.0 / all) / 10.0 : -1)
+                                        .put("message", all > 0
+                                                ? tried + " / " + all : tried + " tried")
+                                        .put("detail", candidate == null ? "" : candidate)
                                         .put("last", candidate == null ? "" : candidate);
                             } catch (Exception ignored) {
                                 // Plain types only.
@@ -522,10 +531,15 @@ public final class NativeEngine {
                         },
                         () -> !cracking);
                 JSONObject done = event("crack_done");
+                JSONArray found = new JSONArray();
+                if (match != null) found.put(match.psk);
+                done.put("capture", captureId);
                 done.put("ok", match != null);
+                done.put("keys", found);
                 done.put("psk", match == null ? JSONObject.NULL : match.psk);
                 done.put("tried", match == null ? 0 : match.tried);
                 done.put("seconds", match == null ? 0 : match.millis / 1000);
+                done.put("message", match == null ? "" : "Cracked! Key: " + match.psk);
                 emitQuietly(done);
             } catch (Exception e) {
                 error("the search failed: " + e.getMessage());
@@ -1245,10 +1259,31 @@ public final class NativeEngine {
         emitQuietly(reply);
     }
 
+    /**
+     * Build the GPU cracker bridge once and hand it to the Python backend: its availability
+     * and the reason it is unavailable both come from the real GLES 3 device check.
+     */
+    private void registerGpuBridge() {
+        GpuBridge bridge = gpuBridge;
+        if (bridge == null) {
+            synchronized (this) {
+                if (gpuBridge == null) gpuBridge = new GpuBridge(context);
+                bridge = gpuBridge;
+            }
+        }
+        boolean ready = bridge.prepare();
+        try {
+            PythonChip.backendText("set_gpu_bridge", bridge, ready, ready ? "" : bridge.reason());
+        } catch (Throwable failed) {
+            AppLog.error("OpxEngine", failed);
+        }
+    }
+
     /** Which cracking tools this build can start, and the password sources behind them. */
     private void crackTools() {
         try {
             wifi4Configure();
+            registerGpuBridge();
             JSONObject reply = new JSONObject(PythonChip.backendText("crack_tools"));
             reply.put("event", "crack_tools").put("available", !cracking);
             emitQuietly(reply);
@@ -1283,6 +1318,7 @@ public final class NativeEngine {
         boolean started;
         try {
             wifi4Configure();
+            if ("gpu_crack".equals(command.optString("tool", "cpu_crack"))) registerGpuBridge();
             JSONArray wordlists = command.optJSONArray("wordlists");
             started = PythonChip.backendBool("crack_start", capture,
                     command.optString("tool", "cpu_crack"),
@@ -1900,6 +1936,15 @@ public final class NativeEngine {
     private void shutdown() {
         stopped = true;
         cracking = false;
+        GpuBridge bridge = gpuBridge;
+        if (bridge != null) {
+            try {
+                bridge.close();
+            } catch (RuntimeException ignored) {
+                // The GL context may already be gone with the process.
+            }
+        }
+        gpuBridge = null;
         worker.shutdownNow();
         cracker.shutdownNow();
     }

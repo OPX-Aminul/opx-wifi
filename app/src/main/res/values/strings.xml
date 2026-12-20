@@ -350,7 +350,7 @@
     <string name="hc_subtitle">The engine\'s own cracker: a wordlist or a mask, run on this device</string>
     <string name="hc_tool">TOOL</string>
     <string name="hc_tool_cpu">CPU Crack</string>
-    <string name="hc_tool_gpu">Hashcat (GPU)</string>
+    <string name="hc_tool_gpu">GPU Crack</string>
     <string name="hc_tool_ap">AP</string>
     <string name="hc_tool_ap_desc">Host a twin AP and verify the password a client submits</string>
     <string name="hc_ap_name">AP NAME</string>

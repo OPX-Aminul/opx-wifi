@@ -4,6 +4,7 @@ from typing import Any, Optional
 
 class ToolName(StrEnum):
     CPU_CRACK = "cpu_crack"
+    GPU_CRACK = "gpu_crack"
     HASHCAT = "hashcat"
     HASHTOPOLIS = "hashtopolis"
 

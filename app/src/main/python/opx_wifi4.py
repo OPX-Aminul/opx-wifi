@@ -371,7 +371,30 @@ def _vault_state():
 
             _vault = Vault()
             _watcher = ApWatcher(_vault)
+            from wifi4.vault.tools.gpu_crack import GpuCrackTool
+
+            _vault.manager.register_tool(GpuCrackTool())
+            # The crack sheet's "SSIDs probed by nearby clients" switch reads the sink's set.
+            _vault.set_probed_ssids_source(_session_probed_ssids)
         return _vault, _watcher
+
+
+def _session_probed_ssids():
+    """Every SSID nearby clients probed for in this session (empty before a card is open)."""
+    try:
+        if _array is not None:
+            return _array.probed_ssids()
+    except Exception:
+        traceback.print_exc()
+    return ()
+
+
+def set_gpu_bridge(bridge=None, available=False, reason=""):
+    """Register the Java GLES GPU cracker; returns True once it is recorded."""
+    from wifi4.vault.tools import gpu_crack
+
+    gpu_crack.set_provider(bridge if available else None, bool(available), str(reason or ""))
+    return True
 
 
 def poll_captures():
@@ -483,18 +506,25 @@ def crack_tools():
         except Exception:
             _default_password_count = 0
     from wifi4.persist.config import Config
+    from wifi4.vault.tools import gpu_crack
 
+    gpu_available, gpu_reason = gpu_crack.availability()
     hashcat_path = getattr(Config.hashcat, "path", None)
+    default_passwords = {"available": _default_password_count > 0,
+                         "count": _default_password_count}
     tools = [
         {"tool": "cpu_crack", "label": "CPU Crack",
          "description": "Built-in CPU cracker (WPA/WPA2/PMKID)", "available": True,
-         "default_passwords": {"available": _default_password_count > 0,
-                               "count": _default_password_count}},
+         "default_passwords": default_passwords},
+        {"tool": "gpu_crack", "label": "GPU Crack",
+         "description": "GPU cracker (GLES 3.0 shader, WPA/WPA2/PMKID)",
+         "available": gpu_available,
+         "reason": "" if gpu_available else (gpu_reason or "GPU cracker is not available on this device"),
+         "default_passwords": default_passwords},
         {"tool": "hashcat", "label": "Hashcat",
          "description": "Hashcat -m 22000", "available": bool(hashcat_path),
          "reason": "" if hashcat_path else "hashcat is not installed for this build",
-         "default_passwords": {"available": _default_password_count > 0,
-                               "count": _default_password_count}},
+         "default_passwords": default_passwords},
     ]
     return json.dumps({"tools": tools, "rules": False})
 
@@ -527,6 +557,8 @@ def crack_start(capture, tool="cpu_crack", wordlists=None, default_passwords=Tru
         "probed_ssid_passwords": bool(probed_ssids),
         "extra_passwords": [],
     }
+    if probed_ssids:
+        config = vault.add_probed_ssids(config)
     _job_id = vault.manager.submit_job(name, entry, config, lines)
     return True
 

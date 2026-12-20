@@ -1,5 +1,6 @@
 import logging
 import threading
+import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional
@@ -57,6 +58,8 @@ class _WordlistRun:
     keys: list[str] = field(default_factory=list)
     exhausted: bool = False
     error: Optional[str] = None
+    started_at: float = field(default_factory=time.monotonic)
+    counting: bool = True                 # still counting the candidates (no percent yet)
     stop_requested: threading.Event = field(default_factory=threading.Event)
     unpaused: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread = field(init=False)
@@ -64,6 +67,45 @@ class _WordlistRun:
     def request_stop(self) -> None:
         self.stop_requested.set()
         self.unpaused.set()
+
+
+def _count_passwords(run: _WordlistRun) -> int:
+    """An upper bound of the run's candidates: every wordlist line, or the SSID list size."""
+    if run.wordlist is None:
+        return len(run.ssid_passwords)
+    try:
+        with run.wordlist.open("rb") as wordlist:
+            return sum(1 for _ in wordlist)
+    except OSError:
+        return 0
+
+
+def _duration(seconds: float) -> str:
+    """``45s``, ``3m 05s`` or ``1h 20m``, to keep the progress line short."""
+    seconds = int(max(seconds, 0))
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m {seconds % 60:02d}s"
+    return f"{seconds // 3600}h {(seconds % 3600) // 60:02d}m"
+
+
+def _progress_message(state: str, run: _WordlistRun, percent: float) -> str:
+    """One progress line: state, percent, tried/total, speed and ETA, e.g.
+    ``Running · 12.34% · 1,234/10,000 · 350 p/s · ETA 25s``."""
+    if run.counting:
+        return "Counting passwords…"
+    parts = [state, f"{percent:.2f}%"]
+    if run.passwords_total > 0:
+        parts.append(f"{run.passwords_tried:,}/{run.passwords_total:,}")
+    elapsed = time.monotonic() - run.started_at
+    if run.passwords_tried > 0 and elapsed > 0.2:
+        rate = run.passwords_tried / elapsed
+        parts.append(f"{rate:.0f} p/s")
+        remaining = max(run.passwords_total - run.passwords_tried, 0)
+        if remaining > 0:
+            parts.append("ETA " + _duration(remaining / rate))
+    return " · ".join(parts)
 
 
 def _lines_by_essid(capture_path: str) -> dict[bytes, list[Hc22000Line]]:
@@ -110,7 +152,9 @@ class CpuCrackTool(CrackerTool[CpuCrackQueue]):
         if requested and not wordlists:
             raise ValueError(f"Wordlist not found: {', '.join(requested)}")
         if job.config.get("default_passwords"):
-            wordlists.insert(0, str(DEFAULT_PASSWORDS_PATH.resolve()))
+            default_list = DEFAULT_PASSWORDS_PATH.resolve()
+            if default_list.is_file():
+                wordlists.insert(0, str(default_list))
         wordlists = list(dict.fromkeys(wordlists))
         require_hashlines(job.hashlines_path)
         queue = CpuCrackQueue(wordlists=wordlists, ssid=capture.ssid or "", bssid=capture.bssid,
@@ -144,7 +188,9 @@ class CpuCrackTool(CrackerTool[CpuCrackQueue]):
 
     def _crack(self, run: _WordlistRun) -> None:
         try:
-            run.passwords_total = sum(1 for _ in self._passwords(run))
+            run.counting = True
+            run.passwords_total = _count_passwords(run)
+            run.counting = False
             for psk in self._passwords(run):
                 run.unpaused.wait()
                 if run.stop_requested.is_set():
@@ -185,7 +231,8 @@ class CpuCrackTool(CrackerTool[CpuCrackQueue]):
         if run is not None and not assume_dead and run.thread.is_alive():
             percent = run.passwords_tried / max(run.passwords_total, 1) * 100
             state = "Running" if run.unpaused.is_set() else "Paused"
-            return replace(self._running(self._progress_msg(state, percent), percent, queue), keys=keys)
+            message = _progress_message(state, run, percent)
+            return replace(self._running(message, percent, queue), keys=keys)
 
         self._runs.pop(job.job_id, None)
         queue.keys = list(keys)
