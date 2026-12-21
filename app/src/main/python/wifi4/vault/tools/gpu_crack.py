@@ -13,6 +13,7 @@ itself unavailable with the reason, and the CPU cracker stays the default.
 import json
 import logging
 import time
+from itertools import islice
 
 from wifi4.crack import wpa_psk
 from wifi4.vault.tools import cpu_crack
@@ -126,7 +127,7 @@ class GpuCrackTool(CpuCrackTool):
         # Auto-crack stays on the CPU cracker: the GPU tool is only run when chosen.
         return None
 
-    def _start_wordlist(self, job, queue) -> None:
+    def _start_wordlist(self, job, queue, paused: bool = False) -> None:
         mode = str((job.config or {}).get("gpu_mode") or "medium").strip().lower()
         if mode == "high":
             self._batch, self._rest, self._adaptive = HIGH_BATCH, 0.0, False
@@ -135,7 +136,7 @@ class GpuCrackTool(CpuCrackTool):
             # from the time that draw actually took on this phone.
             self._batch, self._rest, self._adaptive = MEDIUM_PROBE_BATCH, 0.0, True
         self._first_batch = True
-        super()._start_wordlist(job, queue)
+        super()._start_wordlist(job, queue, paused=paused)
 
     def _tune_medium(self, elapsed: float, count: int) -> None:
         """Pick the next batch and rest from how long the last GPU draw took."""
@@ -152,6 +153,9 @@ class GpuCrackTool(CpuCrackTool):
 
     def _crack(self, run: _WordlistRun) -> None:
         try:
+            run.unpaused.wait()
+            if run.stop_requested.is_set():
+                return
             run.counting = True
             run.passwords_total = cpu_crack._count_passwords(run)
             run.counting = False
@@ -159,7 +163,7 @@ class GpuCrackTool(CpuCrackTool):
             if provider is None:
                 raise RuntimeError(_reason)
             batch: list[str] = []
-            for psk in self._passwords(run):
+            for psk in islice(self._passwords(run), run.passwords_tried, None):
                 run.unpaused.wait()
                 if run.stop_requested.is_set():
                     return

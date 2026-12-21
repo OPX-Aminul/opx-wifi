@@ -1,8 +1,7 @@
 from wifi4.models.device_id import DeviceID
-from wifi4.chips.products import LOTEKOO
 
 SUPPORTED_IDS = [
-    DeviceID(0x148F, 0x5370, "RT5370", product_name=LOTEKOO._150MBPS),
+    DeviceID(0x148F, 0x5370, "RT5370"),
 ]
 
 

@@ -10,12 +10,12 @@ from wifi4.models.device_id import DeviceID
 from wifi4.chips.products import Realtek
 
 _IDS = (
-    (0x0BDA, 0xF179, "RTL8188FTV", None, Realtek._8188FTV),
+    (0x0BDA, 0xF179, "RTL8188FTV", (Realtek._8188FTV,)),
 )
 
 SUPPORTED_IDS = [
-    DeviceID(vid, pid, chipset, vendor, product)
-    for (vid, pid, chipset, vendor, product) in _IDS
+    DeviceID(vid, pid, chipset, products)
+    for (vid, pid, chipset, products) in _IDS
 ]
 
 

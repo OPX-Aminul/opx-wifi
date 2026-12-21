@@ -177,6 +177,8 @@
     <string name="wifi_attack_done_fail">Finished — %1$s</string>
     <string name="wifi_attack_deauth">Deauthentication</string>
     <string name="wifi_attack_deauth_desc">Force a WPA/WPA2 re-handshake and capture it</string>
+    <string name="wifi_attack_saenguine">SAEnguine</string>
+    <string name="wifi_attack_saenguine_desc">Harvest a MediaTek SAE Commit for fast offline SAE cracking</string>
     <string name="wifi_attack_pmkid">PMKID harvest</string>
     <string name="wifi_attack_pmkid_desc">Ask the AP for an RSN PMKID, no client needed</string>
     <string name="wifi_attack_wps">WPS PIN</string>
@@ -341,6 +343,11 @@
     <string name="hs_empty_body">Run Deauth, PMKID or WPS from the WiFi screen. The engine saves every handshake it captures here, and you crack it from this list.</string>
     <string name="hs_kind_handshake">HANDSHAKE</string>
     <string name="hs_kind_pmkid">PMKID</string>
+    <string name="hs_kind_sae">SAE COMMIT</string>
+    <string name="hs_kind_sae_uncrackable">SAE · NOT CRACKABLE</string>
+    <string name="hs_action_import">Import captures</string>
+    <string name="hs_import_done">Imported %1$d files: %2$d handshakes, %3$d PMKIDs, %4$d keys</string>
+    <string name="hs_import_failed">Import failed: no readable file</string>
     <string name="hs_state_cracked">CRACKED</string>
     <string name="hs_action_crack">Crack</string>
     <string name="hs_action_more">More</string>
@@ -350,6 +357,9 @@
 
     <string name="hc_title">Crack handshake</string>
     <string name="hc_subtitle">The engine\'s own cracker: a wordlist or a mask, run on this device</string>
+    <string name="hc_sae_subtitle">SAE Crack tests passwords against this Commit\'s recovered PWE</string>
+    <string name="hc_sae_check">SAE Commit: the weak-PRNG check runs when the crack starts</string>
+    <string name="hc_sae_uncrackable">This AP does not use the weak PRNG: this SAE Commit cannot be cracked</string>
     <string name="hc_tool">TOOL</string>
     <string name="hc_tool_cpu">CPU Crack</string>
     <string name="hc_tool_gpu">GPU Crack</string>

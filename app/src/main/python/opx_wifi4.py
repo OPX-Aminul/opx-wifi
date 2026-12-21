@@ -113,7 +113,7 @@ _LIVE_MAX_GAP_S = 5.0
 
 #: Every campaign this build exposes, by the name the app's protocol uses. ``portal`` is the
 #: in-house AP (opx_ap) the crack sheet's AP mode runs.
-_CAMPAIGN_KEYS = ("deauth", "pmkid", "pin", "pbc", "decloak", "wep", "eviltwin", "portal")
+_CAMPAIGN_KEYS = ("deauth", "pmkid", "pin", "pbc", "decloak", "wep", "eviltwin", "saenguine", "portal")
 
 
 def _campaign_class(kind: str):
@@ -140,6 +140,9 @@ def _campaign_class(kind: str):
     if kind == "eviltwin":
         from wifi4.campaigns.eviltwin import EvilTwinCampaign
         return EvilTwinCampaign
+    if kind == "saenguine":
+        from wifi4.campaigns.saenguine import SaeCommitCampaign
+        return SaeCommitCampaign
     raise ValueError(f"no wifi4 campaign called {kind!r}")
 
 
@@ -164,16 +167,18 @@ def attach():
         array = WlanArray()
         for index, card in enumerate(open_cards):
             entry = card.get("entry")
+            device = card.get("device")
             iface = WlanInterface(
                 card["driver"],
                 f"wlan{index}",
                 getattr(entry, "description", None) or "wifi4",
                 vid=card.get("vid"),
                 pid=card.get("pid"),
-                dev=card.get("device"),
+                dev=device,
                 chipset=getattr(entry, "chipset", None),
-                vendor=getattr(entry, "vendor", None),
-                product_name=getattr(entry, "product_name", None),
+                products=tuple(getattr(entry, "products", ()) or ()),
+                bus=getattr(device, "bus", None),
+                address=getattr(device, "address", None),
             )
             # ``WlanInterface`` replaced the driver's RX callback with its own parser. Chain the
             # Java engine's callback in front of it, so a frame reaches both wifi4's sink (where
@@ -321,6 +326,8 @@ def _ap_row(ap, clients_by_bssid=None) -> dict:
         "hidden": bool(getattr(ap, "is_hidden", False)),
         "eviltwin": False,
         "eviltwin_reason": "",
+        "saenguine": False,
+        "saenguine_reason": "",
         "chipset": getattr(ap, "chipset", None),
         "beacons": int(getattr(ap, "beacons", 0) or 0),
         "handshakes": len(getattr(ap, "handshakes", {}) or {}),
@@ -335,6 +342,12 @@ def _ap_row(ap, clients_by_bssid=None) -> dict:
         row["eviltwin_reason"] = EvilTwinCampaign.ineligible_reason(ap) or ""
     except Exception:
         # An import that fails only hides the button; the other attacks stay usable.
+        traceback.print_exc()
+    try:
+        from wifi4.campaigns.saenguine import SaeCommitCampaign
+        row["saenguine"] = bool(SaeCommitCampaign.visible(ap))
+        row["saenguine_reason"] = SaeCommitCampaign.ineligible_reason(ap) or ""
+    except Exception:
         traceback.print_exc()
     return row
 
@@ -427,7 +440,9 @@ def poll_captures():
         result = getattr(event, "save_result", None)
         if result is None or not getattr(result, "was_new", False):
             continue
-        kind = "pmkid" if type(event).__name__ == "PmkidCaptured" else "handshake"
+        event_name = type(event).__name__
+        kind = ("pmkid" if event_name == "PmkidCaptured"
+                else ("sae" if event_name == "SaeCommitCaptured" else "handshake"))
         saved.append({"kind": kind, "ssid": getattr(event, "ssid", None) or "",
                       "bssid": getattr(event, "bssid", ""), "path": str(result.path)})
     return json.dumps(saved)
@@ -451,7 +466,7 @@ def captures():
     ordered = sorted(vault.all_captures(), key=lambda c: c.timestamp, reverse=True)
     newest_capture = {}
     for capture in ordered:
-        if capture.type in (CaptureType.HS, CaptureType.PMKID):
+        if capture.type in (CaptureType.HS, CaptureType.PMKID, CaptureType.SAE):
             newest_capture.setdefault((capture.bssid or "").lower(), Path(capture.path).name)
     for capture in ordered:
         try:
@@ -460,7 +475,7 @@ def captures():
             size = 0
         total_bytes += size
         bssid = (capture.bssid or "").lower()
-        if capture.type in (CaptureType.HS, CaptureType.PMKID):
+        if capture.type in (CaptureType.HS, CaptureType.PMKID, CaptureType.SAE):
             try:
                 keys = [key.value for key in vault.ap_state(bssid).keys
                         if key.type == CaptureType.WPA_PSK and key.value]
@@ -468,7 +483,7 @@ def captures():
                 keys = []
             if keys:
                 cracked += 1
-            rows.append({
+            row = {
                 "id": Path(capture.path).name,
                 "path": capture.path,
                 "ssid": capture.ssid or "",
@@ -477,7 +492,11 @@ def captures():
                 "when": int(capture.timestamp or 0),
                 "size": size,
                 "keys": keys,
-            })
+            }
+            if capture.type == CaptureType.SAE:
+                row.update(_sae_commit_info(vault, bssid, capture))
+                row["kind"] = "sae"
+            rows.append(row)
             continue
         if not capture.value:
             continue
@@ -506,6 +525,34 @@ def captures():
         if _captures_version == version:
             _captures_cache = payload
     return payload
+
+
+def _sae_commit_info(vault, bssid, capture):
+    """Crackability of one saved SAE Commit, in wifi4's own terms.
+
+    ``crackable``: the weak-PRNG state yielded the PWE (a password can be tested).
+    ``maybe``: an older Commit saved before the state search ran (recoverable now).
+    ``uncrackable``: the search found no weak PRNG state; this AP is not vulnerable.
+    """
+    info = {"status": "maybe", "method": "", "recoverable": True, "client_mac": ""}
+    try:
+        name = Path(capture.path).name
+        commit = next((c for c in vault.ap_state(bssid).sae_commits
+                       if Path(c.capture.path).name == name), None)
+    except Exception:
+        traceback.print_exc()
+        commit = None
+    if commit is None:
+        return info
+    info["client_mac"] = getattr(commit, "client_mac", "") or ""
+    info["method"] = getattr(getattr(commit, "method", None), "name", "") or ""
+    if getattr(commit, "target", None) is not None:
+        info["status"] = "crackable"
+        info["recoverable"] = False
+    elif getattr(commit, "state_search_failed", False):
+        info["status"] = "uncrackable"
+        info["recoverable"] = False
+    return info
 
 
 def _find_capture(capture):
@@ -540,6 +587,9 @@ def crack_tools():
         {"tool": "cpu_crack", "label": "CPU Crack",
          "description": "Built-in CPU cracker (WPA/WPA2/PMKID)", "available": True,
          "default_passwords": default_passwords},
+        {"tool": "sae_cpu_crack", "label": "SAE Crack",
+         "description": "Built-in CPU cracker (SAE / WPA3)", "available": True,
+         "default_passwords": default_passwords},
         {"tool": "gpu_crack", "label": "GPU Crack",
          "description": "GPU cracker (GLES 3.0 shader, WPA/WPA2/PMKID)",
          "available": gpu_available,
@@ -555,20 +605,57 @@ def crack_tools():
     return json.dumps({"tools": tools, "rules": False})
 
 
+def _ensure_sae_pwe(vault, entry):
+    """Recover an old SAE Commit's PWE, or refuse with why it cannot be cracked."""
+    from wifi4.models import CaptureType
+
+    name = Path(entry.path).name
+    try:
+        commit = next((c for c in vault.ap_state(entry.bssid).sae_commits
+                       if Path(c.capture.path).name == name), None)
+    except Exception:
+        traceback.print_exc()
+        commit = None
+    if commit is not None and getattr(commit, "target", None) is None \
+            and not getattr(commit, "state_search_failed", False):
+        try:
+            vault.recover_sae_pwe(entry)
+        except Exception:
+            traceback.print_exc()
+        try:
+            commit = next((c for c in vault.ap_state(entry.bssid).sae_commits
+                           if Path(c.capture.path).name == name), None)
+        except Exception:
+            commit = None
+    if commit is not None and getattr(commit, "state_search_failed", False):
+        raise ValueError("SAE Commit is not crackable: this AP does not use the weak PRNG")
+    if commit is None or getattr(commit, "target", None) is None:
+        raise ValueError("SAE Commit is not cracked yet: its weak-PRNG check found no key material")
+
+
 def crack_start(capture, tool="cpu_crack", wordlists=None, default_passwords=True,
                 ssid_passwords=True, probed_ssids=False, gpu_mode="medium"):
     """Queue one of wifi4's cracking jobs for a saved capture."""
     global _job_id
     from wifi4.crack.hc22000_format import read_hc22000
+    from wifi4.models import CaptureType
 
     vault, _ = _vault_state()
     entry = _find_capture(capture)
     if entry is None:
         raise ValueError(f"no saved capture called {capture!r}")
-    lines = [raw for raw, _ in read_hc22000(entry.path)]
-    if not lines:
-        raise ValueError(f"{Path(entry.path).name} holds no hashlines")
-    name = tool if tool in vault.manager.tools else "cpu_crack"
+    if entry.type == CaptureType.SAE:
+        # An SAE Commit is not a hashline: the tool tests passphrases against the PWE that
+        # the weak-PRNG state yields. Older captures (0.8.1) get that search now.
+        _ensure_sae_pwe(vault, entry)
+        lines = []
+        name = "sae_cpu_crack" if "sae_cpu_crack" in vault.manager.tools else "cpu_crack"
+    else:
+        lines = [raw for raw, _ in read_hc22000(entry.path)]
+        if not lines:
+            raise ValueError(f"{Path(entry.path).name} holds no hashlines")
+        usable = "cpu_crack" if tool == "sae_cpu_crack" else tool
+        name = usable if usable in vault.manager.tools else "cpu_crack"
     if isinstance(wordlists, str):
         # The app sends its wordlist paths as one JSON array string (JSONArray does not cross
         # the Java/Python boundary as a list).
@@ -871,14 +958,15 @@ def attack(kind, bssid=None, options=None):
         else:
             args = dict(settings)
             # AP mode's sheet keys belong to Evil Twin only; a campaign would reject them.
-            for key in ("ssid", "template", "portal", "template_path", "success_path"):
+            for key in ("ssid", "template", "portal", "template_path", "success_path",
+                        "log", "log_callback"):
                 args.pop(key, None)
-            if kind == "wep":
+            if kind == "saenguine":
+                # Only the reply timeout is a campaign knob; ignore anything else from the UI.
+                args = {k: v for k, v in args.items() if k == "reply_timeout"}
+            elif kind == "wep":
                 # wifi4's WEP campaign names its logger differently from every other campaign.
-                args["log_callback"] = args.pop("log", None) or _ui_log
-            else:
-                # Every other campaign writes its running commentary through ``log``.
-                args.setdefault("log", _ui_log)
+                args["log_callback"] = _ui_log
             campaign = _campaign_class(kind)(_array, ap, **args)
         started = host._run(_launch(campaign), timeout=30.0)
         if started:
@@ -889,9 +977,10 @@ def attack(kind, bssid=None, options=None):
 
 async def _launch(campaign):
     # run() creates the campaign's task, so it has to execute on the loop the array lives on.
-    # PortalAp.run() is a coroutine: returning it without awaiting meant its AP task was never
-    # created, so the campaign reported running while no beacon or portal existed.
-    result = campaign.run()
+    # wifi4's campaigns take their log line writer in run(); PortalAp.run() is a coroutine:
+    # returning it without awaiting meant its AP task was never created, so the campaign
+    # reported running while no beacon or portal existed.
+    result = campaign.run(_ui_log) if hasattr(campaign, "key") else campaign.run()
     if asyncio.iscoroutine(result):
         result = await result
     # wifi4's campaigns answer True/False; a coroutine ``run`` that only schedules its task
@@ -929,7 +1018,7 @@ def _save_campaign_result(campaign, kind):
     from the screen that ran the campaign (``focus_v2/screen.py``). This app has no such screen,
     so this is that step: the same ``Vault.save_wep_key`` / ``save_wps_pin`` / ``save_wps_pbc``.
     """
-    target = getattr(campaign, "target", None)
+    target = getattr(campaign, "target", None) or getattr(campaign, "ap", None)
     if target is None:
         return False
     vault, _ = _vault_state()
@@ -1030,7 +1119,7 @@ def progress():
     campaign = _campaign
     if campaign is None or _array is None:
         return json.dumps(out)
-    target = getattr(campaign, "target", None)
+    target = getattr(campaign, "target", None) or getattr(campaign, "ap", None)
     bssid = (getattr(target, "bssid", None) or _bssid or "").lower()
     if bssid:
         out["bssid"] = bssid
@@ -1063,6 +1152,40 @@ def available():
     except Exception:
         traceback.print_exc()
         return False
+
+
+def import_captures(paths=None):
+    """Import .hc22000 / pcap / .potfile / .meta files (or zips) into wifi4's vault."""
+    if isinstance(paths, str):
+        text = paths.strip()
+        try:
+            parsed = json.loads(text) if text.startswith("[") else ([text] if text else [])
+        except ValueError:
+            parsed = [text] if text else []
+    else:
+        parsed = list(paths or [])
+    files = [Path(str(item)) for item in parsed if str(item).strip()]
+    if not files:
+        raise ValueError("no files to import")
+    from wifi4.persist.capture_import import CaptureImport
+
+    result = CaptureImport()
+    result.add_paths(files)
+    vault, _ = _vault_state()
+    vault.refresh()
+    result.save_psks(vault)
+    _invalidate_captures()
+    problems = [f"{name}: {why}" for name, why in list(result.problems)[:60]]
+    return json.dumps({
+        "files": int(result.files),
+        "handshakes": int(result.handshakes),
+        "pmkids": int(result.pmkids),
+        "keys": int(result.keys),
+        "duplicates": int(result.duplicates),
+        "aps": len(result.bssids),
+        "nicknames": int(result.nicknames),
+        "problems": problems,
+    })
 
 
 def close():

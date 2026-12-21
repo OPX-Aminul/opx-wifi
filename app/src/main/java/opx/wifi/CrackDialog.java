@@ -62,6 +62,9 @@ final class CrackDialog {
     private final Dialog dialog;
     private final Listener listener;
     private final JSONObject capture;
+    /** An SAE Commit is not a hashline: it uses wifi4's SAE Crack tool and no GPU/AP mode. */
+    private final boolean sae;
+    private final String cpuTool;
 
     private final TextView status;
     private final TextView captureText;
@@ -116,6 +119,8 @@ final class CrackDialog {
         this.context = context;
         this.capture = capture;
         this.listener = listener;
+        this.sae = "sae".equals(capture.optString("kind"));
+        this.cpuTool = sae ? "sae_cpu_crack" : "cpu_crack";
         this.dialog = new Dialog(context);
         View content = LayoutInflater.from(context).inflate(R.layout.dialog_crack, null);
         dialog.setContentView(content);
@@ -168,8 +173,20 @@ final class CrackDialog {
         captureText.setText(String.format(Locale.US, "%s · %s · %s",
                 ssid == null || ssid.isEmpty() ? capture.optString("id") : ssid,
                 bssid == null ? "" : bssid.toUpperCase(Locale.US),
-                pmkid ? "PMKID" : "handshake"));
-        status.setText(R.string.hc_subtitle);
+                sae ? "SAE Commit" : (pmkid ? "PMKID" : "handshake")));
+        if (sae) {
+            String saeStatus = capture.optString("status");
+            if ("uncrackable".equals(saeStatus)) status.setText(R.string.hc_sae_uncrackable);
+            else if ("maybe".equals(saeStatus)) status.setText(R.string.hc_sae_check);
+            else status.setText(R.string.hc_sae_subtitle);
+        } else {
+            status.setText(R.string.hc_subtitle);
+        }
+        if (sae) {
+            // SAE Crack has no GPU shader mode and an SAE Commit cannot host a twin AP.
+            apCard.setVisibility(View.GONE);
+            hashcatCard.setVisibility(View.GONE);
+        }
 
         // AP mode's defaults: the captured network's name and wifi4's default portal page.
         ((TextView) content.findViewById(R.id.hc_tool_ap_desc)).setText(R.string.hc_tool_ap_desc);
@@ -189,7 +206,7 @@ final class CrackDialog {
                     }
                 }));
 
-        cpuCard.setOnClickListener(v -> selectTool("cpu_crack"));
+        cpuCard.setOnClickListener(v -> selectTool(cpuTool));
         apCard.setOnClickListener(v -> selectTool("ap"));
         gpuMediumCard.setOnClickListener(v -> {
             gpuMode = "medium";
@@ -200,6 +217,7 @@ final class CrackDialog {
             tintGpuModes();
         });
         hashcatCard.setOnClickListener(v -> {
+            if (sae) return;
             if (gpuAvailable) selectTool(gpuTool);
             else if (!gpuReason.isEmpty()) Toast.makeText(context, gpuReason, Toast.LENGTH_SHORT).show();
         });
@@ -228,7 +246,7 @@ final class CrackDialog {
             }
             showResults(true, text.toString(), context.getString(R.string.hc_already_cracked));
         }
-        selectTool("cpu_crack");
+        selectTool(cpuTool);
     }
 
     void show() {
@@ -293,16 +311,16 @@ final class CrackDialog {
 
     private void selectTool(String name) {
         tool = name;
-        boolean ap = "ap".equals(name);
-        tint(cpuCard, "cpu_crack".equals(name));
-        tint(hashcatCard, "gpu_crack".equals(name) || "hashcat".equals(name));
+        boolean ap = !sae && "ap".equals(name);
+        tint(cpuCard, cpuTool.equals(name));
+        tint(hashcatCard, !sae && ("gpu_crack".equals(name) || "hashcat".equals(name)));
         tint(apCard, ap);
         // AP mode has no password sources: the client supplies the password to the portal.
         apOptions.setVisibility(ap ? View.VISIBLE : View.GONE);
         sourcesTitle.setVisibility(ap ? View.GONE : View.VISIBLE);
         sourcesGroup.setVisibility(ap ? View.GONE : View.VISIBLE);
         wordlistCard.setVisibility(ap ? View.GONE : View.VISIBLE);
-        gpuSection.setVisibility("gpu_crack".equals(name) || "hashcat".equals(name)
+        gpuSection.setVisibility(!sae && ("gpu_crack".equals(name) || "hashcat".equals(name))
                 ? View.VISIBLE : View.GONE);
         tintGpuModes();
         run.setText(ap ? R.string.hc_ap_start : R.string.hc_run);
@@ -310,7 +328,7 @@ final class CrackDialog {
 
     /** Highlight Medium or High depending on the current tool and choice. */
     private void tintGpuModes() {
-        boolean gpu = "gpu_crack".equals(tool) || "hashcat".equals(tool);
+        boolean gpu = !sae && ("gpu_crack".equals(tool) || "hashcat".equals(tool));
         tint(gpuMediumCard, gpu && "medium".equals(gpuMode));
         tint(gpuHighCard, gpu && "high".equals(gpuMode));
     }
@@ -324,6 +342,14 @@ final class CrackDialog {
 
     private void start() {
         if (running) return;
+        if (sae) {
+            if ("uncrackable".equals(capture.optString("status"))) {
+                status.setText(R.string.hc_sae_uncrackable);
+                Toast.makeText(context, R.string.hc_sae_uncrackable, Toast.LENGTH_LONG).show();
+                return;
+            }
+            tool = cpuTool;
+        }
         if ("ap".equals(tool)) {
             String name = apName.getText().toString().trim();
             if (name.isEmpty()) {
@@ -372,9 +398,9 @@ final class CrackDialog {
                 if (entry == null) continue;
                 String id = entry.optString("tool");
                 String description = entry.optString("description", "");
-                if ("cpu_crack".equals(id)) {
+                if (id.equals(cpuTool)) {
                     cpuDesc.setText(description);
-                } else if ("gpu_crack".equals(id) || ("hashcat".equals(id) && !gpuSeen)) {
+                } else if (!sae && ("gpu_crack".equals(id) || ("hashcat".equals(id) && !gpuSeen))) {
                     gpuSeen = true;
                     gpuTool = id;
                     gpuAvailable = entry.optBoolean("available");

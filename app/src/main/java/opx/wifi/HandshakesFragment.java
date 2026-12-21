@@ -32,6 +32,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -86,6 +88,14 @@ public class HandshakesFragment extends Fragment
                 copyPortalTemplate(uri);
             });
 
+    // Capture import: .hc22000, pcaps, .potfiles, .meta files or zips from the device.
+    private final ActivityResultLauncher<String[]> capturePicker =
+            registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(),
+                    uris -> {
+                        if (uris == null || uris.isEmpty()) return;
+                        importPicked(uris);
+                    });
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -122,6 +132,13 @@ public class HandshakesFragment extends Fragment
             requestCaptures();
         });
         view.findViewById(R.id.hs_refresh_btn).setOnClickListener(v -> requestCaptures());
+        view.findViewById(R.id.hs_import_btn).setOnClickListener(v -> {
+            try {
+                capturePicker.launch(new String[]{"*/*"});
+            } catch (RuntimeException e) {
+                Snackbar.make(requireView(), R.string.hs_import_failed, Snackbar.LENGTH_LONG).show();
+            }
+        });
     }
 
     @Override
@@ -180,6 +197,8 @@ public class HandshakesFragment extends Fragment
             // The recovered key is in the vault now: the row's CRACKED pill and the saved
             // passwords list both come from this same event.
             requestCaptures();
+        } else if ("captures_imported".equals(name)) {
+            onCapturesImported(event);
         } else if ("psk_verified".equals(name)) {
             onPasswordChecked(event);
         } else if ("attack_started".equals(name)) {
@@ -441,6 +460,77 @@ public class HandshakesFragment extends Fragment
         } else {
             portalDialog.result(false, getString(R.string.wifi_captive_mismatch));
         }
+    }
+
+    /** Copy picked documents into filesDir/imports, then let wifi4's CaptureImport read them. */
+    private void importPicked(List<Uri> uris) {
+        File directory = new File(requireContext().getFilesDir(), "imports");
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            Snackbar.make(requireView(), R.string.hs_import_failed, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        ContentResolver resolver = requireContext().getContentResolver();
+        List<String> paths = new ArrayList<>();
+        for (Uri uri : uris) {
+            String name = "import_" + System.currentTimeMillis() + ".bin";
+            try (Cursor cursor = resolver.query(uri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (index >= 0) {
+                        String picked = cursor.getString(index);
+                        if (picked != null && !picked.isEmpty()) name = picked;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // A provider without metadata still gives a readable stream.
+            }
+            String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+            File target = new File(directory, System.currentTimeMillis() + "_" + safe);
+            try (InputStream input = resolver.openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(target)) {
+                if (input == null) continue;
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = input.read(buffer)) > 0) output.write(buffer, 0, read);
+                paths.add(target.getAbsolutePath());
+            } catch (IOException | RuntimeException ignored) {
+                // Skip an unreadable pick; the summary reports what did import.
+            }
+        }
+        if (paths.isEmpty()) {
+            Snackbar.make(requireView(), R.string.hs_import_failed, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        WifiBridge.get(requireContext()).importCaptures(paths);
+    }
+
+    private void onCapturesImported(JSONObject event) {
+        if (!isAdded()) return;
+        String error = event.optString("error", "");
+        if (!error.isEmpty()) {
+            Snackbar.make(requireView(), error, Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        int files = event.optInt("files");
+        int handshakes = event.optInt("handshakes");
+        int pmkids = event.optInt("pmkids");
+        int keys = event.optInt("keys");
+        String summary = getString(R.string.hs_import_done, files, handshakes, pmkids, keys);
+        JSONArray problems = event.optJSONArray("problems");
+        if (problems != null && problems.length() > 0) {
+            StringBuilder text = new StringBuilder(summary);
+            for (int i = 0; i < problems.length(); i++) {
+                text.append('\n').append(problems.optString(i));
+            }
+            new android.app.AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.hs_action_import)
+                    .setMessage(text.toString())
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        } else {
+            Snackbar.make(requireView(), summary, Snackbar.LENGTH_LONG).show();
+        }
+        requestCaptures();
     }
 
     private void pickWordlist() {

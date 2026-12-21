@@ -256,6 +256,9 @@ public final class NativeEngine {
                 case "captures":
                     captures();
                     break;
+                case "import_captures":
+                    importCaptures(command);
+                    break;
                 case "interfaces":
                     wifi4Interfaces();
                     break;
@@ -276,7 +279,8 @@ public final class NativeEngine {
                     // Portal and Evil Twin are wifi4 campaigns; the Java engine has no portal,
                     // so routing them by "attached" silently turned Start AP into an error.
                     String kind = command.optString("kind");
-                    if (wifi4Attached || "portal".equals(kind) || "eviltwin".equals(kind)) {
+                    if (wifi4Attached || "portal".equals(kind) || "eviltwin".equals(kind)
+                            || "saenguine".equals(kind)) {
                         wifi4AttackCommand(command);
                     } else {
                         attack(command);
@@ -1284,6 +1288,31 @@ public final class NativeEngine {
         emitQuietly(reply);
     }
 
+    /** Import capture files through wifi4's own CaptureImport, then refresh the vault list. */
+    private void importCaptures(JSONObject command) {
+        JSONArray paths = command.optJSONArray("paths");
+        JSONObject reply = event("captures_imported");
+        try {
+            wifi4Configure();
+            String summary = PythonChip.backendText("import_captures",
+                    paths == null ? "[]" : paths.toString());
+            JSONObject result = new JSONObject(summary == null || summary.isEmpty() ? "{}" : summary);
+            result.put("event", "captures_imported");
+            emitQuietly(result);
+        } catch (Throwable failed) {
+            AppLog.error("OpxEngine", failed);
+            try {
+                String message = failed.getMessage();
+                reply.put("error", message == null || message.isEmpty()
+                        ? context.getString(opx.wifi.R.string.hs_import_failed) : message);
+            } catch (Exception ignored) {
+                // A plain string only.
+            }
+            emitQuietly(reply);
+        }
+        captures();
+    }
+
     /**
      * Build the GPU cracker bridge once and hand it to the Python backend: its availability
      * and the reason it is unavailable both come from the real GLES 3 device check.
@@ -1341,18 +1370,36 @@ public final class NativeEngine {
         String capture = command.optString("capture");
         if (capture.isEmpty()) return false;
         boolean started;
+        String requestedTool = command.optString("tool", "cpu_crack");
         try {
             wifi4Configure();
-            if ("gpu_crack".equals(command.optString("tool", "cpu_crack"))) registerGpuBridge();
+            if ("gpu_crack".equals(requestedTool)) registerGpuBridge();
             JSONArray wordlists = command.optJSONArray("wordlists");
             started = PythonChip.backendBool("crack_start", capture,
-                    command.optString("tool", "cpu_crack"),
+                    requestedTool,
                     wordlists == null ? "[]" : wordlists.toString(),
                     command.optBoolean("default_passwords", true),
                     command.optBoolean("ssid_passwords", true),
                     command.optBoolean("probed_ssids", false),
                     command.optString("gpu_mode", "medium"));
         } catch (Throwable failed) {
+            // An SAE Commit that cannot be cracked (or failed its weak-PRNG check) is a real
+            // answer, not a missing backend: report why instead of falling back to Java.
+            if ("sae_cpu_crack".equals(requestedTool)) {
+                AppLog.error("OpxEngine", failed);
+                JSONObject done = event("crack_done");
+                String message = failed.getMessage() == null || failed.getMessage().isEmpty()
+                        ? context.getString(opx.wifi.R.string.hc_sae_uncrackable)
+                        : failed.getMessage();
+                try {
+                    done.put("capture", capture).put("ok", false)
+                            .put("keys", new JSONArray()).put("message", message);
+                } catch (Exception ignored) {
+                    // Plain values only.
+                }
+                emitQuietly(done);
+                return true;
+            }
             // No wifi4 backend here: the Java cracker is the fallback.
             AppLog.error("OpxEngine", failed);
             return false;
@@ -1767,6 +1814,10 @@ public final class NativeEngine {
             String reason = row.optString("eviltwin_reason", "");
             attacks.put(attackEntry("eviltwin", reason.isEmpty(), reason));
         }
+        if (row.optBoolean("saenguine")) {
+            String reason = row.optString("saenguine_reason", "");
+            attacks.put(attackEntry("saenguine", reason.isEmpty(), reason));
+        }
         return attacks;
     }
 
@@ -1798,6 +1849,7 @@ public final class NativeEngine {
             case "pbc":
             case "decloak":
             case "wep":
+            case "saenguine":
                 // These campaigns own every knob themselves, exactly as in wifi4's TUI.
                 wifi4Attack(mapped, bssid, null);
                 return;

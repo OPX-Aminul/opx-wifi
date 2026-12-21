@@ -1263,6 +1263,8 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
 
     static int attackTitleRes(String kind) {
         switch (kind) {
+            case "saenguine":
+                return R.string.wifi_attack_saenguine;
             case "pmkid":
                 return R.string.wifi_attack_pmkid;
             case "wps":
@@ -1287,6 +1289,8 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
 
     static int attackDescRes(String kind) {
         switch (kind) {
+            case "saenguine":
+                return R.string.wifi_attack_saenguine_desc;
             case "pmkid":
                 return R.string.wifi_attack_pmkid_desc;
             case "wps":
@@ -1311,6 +1315,8 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
 
     static int attackIconRes(String kind) {
         switch (kind) {
+            case "saenguine":
+                return R.drawable.key;
             case "pmkid":
                 return R.drawable.key;
             case "wps":
@@ -1335,6 +1341,8 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
 
     static int attackAnimRes(String kind) {
         switch (kind) {
+            case "saenguine":
+                return R.raw.brutehydra;
             case "pmkid":
                 return R.raw.brutehydra;
             case "wps":

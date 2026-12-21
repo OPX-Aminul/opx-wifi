@@ -113,22 +113,32 @@ final class HandshakeAdapter extends RecyclerView.Adapter<HandshakeAdapter.Holde
         String id = capture.optString("id");
         String ssid = capture.optString("ssid");
         String bssid = capture.optString("bssid");
-        boolean pmkid = "pmkid".equals(capture.optString("kind"));
+        String kind = capture.optString("kind");
+        boolean pmkid = "pmkid".equals(kind);
+        boolean sae = "sae".equals(kind);
+        boolean saeUncrackable = sae && "uncrackable".equals(capture.optString("status"));
         JSONArray keys = capture.optJSONArray("keys");
         String key = keys != null && keys.length() > 0 ? keys.optString(0) : "";
 
         holder.name.setText(ssid == null || ssid.isEmpty() ? id : ssid);
-        holder.icon.setImageResource(pmkid ? R.drawable.latest_wifi
-                : R.drawable.handshake_interface);
-        holder.icon.setColorFilter(Color.parseColor(pmkid ? "#5BC8FF" : "#48D597"));
+        holder.icon.setImageResource(sae ? R.drawable.key
+                : (pmkid ? R.drawable.latest_wifi : R.drawable.handshake_interface));
+        holder.icon.setColorFilter(Color.parseColor(sae ? "#B388FF"
+                : (pmkid ? "#5BC8FF" : "#48D597")));
 
         String size = humanSize(capture.optLong("size"));
         String mac = bssid == null || bssid.isEmpty() ? "" : bssid.toUpperCase(Locale.US);
         if (key.isEmpty()) {
             holder.progress.setText(mac.isEmpty() ? size : size + "  ·  " + mac);
             holder.progress.setTextColor(Color.parseColor("#9A9587"));
-            holder.pill.setText(pmkid ? R.string.hs_kind_pmkid : R.string.hs_kind_handshake);
-            holder.pill.setTextColor(Color.parseColor(pmkid ? "#5BC8FF" : "#48D597"));
+            if (sae) {
+                holder.pill.setText(saeUncrackable ? R.string.hs_kind_sae_uncrackable
+                        : R.string.hs_kind_sae);
+                holder.pill.setTextColor(Color.parseColor(saeUncrackable ? "#FF5C5C" : "#B388FF"));
+            } else {
+                holder.pill.setText(pmkid ? R.string.hs_kind_pmkid : R.string.hs_kind_handshake);
+                holder.pill.setTextColor(Color.parseColor(pmkid ? "#5BC8FF" : "#48D597"));
+            }
         } else {
             holder.progress.setText(context.getString(R.string.hs_password, key));
             holder.progress.setTextColor(Color.parseColor("#48D597"));

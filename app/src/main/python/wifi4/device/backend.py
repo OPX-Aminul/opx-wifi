@@ -1,4 +1,4 @@
-"""The USB backend interface: desktop libusb and Termux's per-fd libusb contexts."""
+"""The USB backend interface: one libusb context, bundled or system-provided."""
 from __future__ import annotations
 
 import logging
@@ -7,8 +7,6 @@ from typing import Callable, List, Optional
 
 import usb.core
 from usb.backend import IBackend
-
-from wifi4.host import is_termux
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +38,6 @@ class UsbBackend(ABC):
         """The usbfs node for ``dev`` where the transport has one (desktop Linux)."""
         return None
 
-    def status_hint(self) -> Optional[str]:
-        """A short platform error for the UI, or None when there is nothing to report."""
-        return None
-
 
 class LibusbBackend(UsbBackend):
     """Desktop: one libusb context, either bundled or system-provided."""
@@ -64,31 +58,7 @@ class LibusbBackend(UsbBackend):
                                   backend=self._libusb) or [])
 
     def node_path(self, dev: usb.core.Device) -> Optional[str]:
-        bus, address = getattr(dev, "bus", None), getattr(dev, "address", None)
-        if bus is None or address is None:
-            return None
-        return f"/dev/bus/usb/{bus:03d}/{address:03d}"
-
-
-class TermuxBackend(UsbBackend):
-    """Android: every granted fd owns a libusb context; results are aggregated."""
-
-    def enumerate(self) -> List[usb.core.Device]:
-        from wifi4.device import termux_usb
-        return termux_usb.enumerate_devices()
-
-    def find(self, vid: int, pid: int, bus: Optional[int] = None,
-             address: Optional[int] = None) -> Optional[usb.core.Device]:
-        from wifi4.device import termux_usb
-        return termux_usb.find_device(vid, pid, bus, address)
-
-    def find_all(self, vid: int, pid: int) -> List[usb.core.Device]:
-        from wifi4.device import termux_usb
-        return termux_usb.find_all_devices(vid, pid)
-
-    def status_hint(self) -> Optional[str]:
-        from wifi4.device import termux_usb
-        return termux_usb.last_error()
+        return f"/dev/bus/usb/{dev.bus:03d}/{dev.address:03d}"
 
 
 def set_usb_backend_factory(factory: Optional[Callable[[], UsbBackend]]) -> None:
@@ -101,8 +71,6 @@ def usb_backend() -> UsbBackend:
     """The USB backend. Raises ``usb.core.NoBackendError`` when libusb cannot be loaded."""
     if _backend_factory is not None:
         return _backend_factory()
-    if is_termux():
-        return TermuxBackend()
     low_level = _desktop_libusb()
     if low_level is None:
         raise usb.core.NoBackendError("No backend available")

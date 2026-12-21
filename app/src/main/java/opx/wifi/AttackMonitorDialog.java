@@ -179,7 +179,10 @@ final class AttackMonitorDialog {
     private void buildStagesFor(String kind) {
         stages.removeAllViews();
         stageRows.clear();
-        if ("pmkid".equals(kind)) {
+        if ("saenguine".equals(kind)) {
+            addStage("assoc", "Sending our SAE Commit", "active");
+            addStage("eapol", "Waiting for the AP's Commit", "pending");
+        } else if ("pmkid".equals(kind)) {
             addStage("assoc", "Associating with the AP", "active");
             addStage("eapol", "Requesting the PMKID", "pending");
         } else if ("wps".equals(kind)) {

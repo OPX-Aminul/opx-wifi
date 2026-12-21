@@ -309,6 +309,17 @@ public final class WifiBridge {
         send(json("cmd", "crack_tools"));
     }
 
+    /** Imports capture files (.hc22000, pcap, .potfile, .meta, zips) into the vault. */
+    public void importCaptures(List<String> paths) {
+        JSONObject command = json("cmd", "import_captures");
+        try {
+            command.put("paths", new org.json.JSONArray(paths));
+        } catch (JSONException ignored) {
+            // A plain array of strings cannot fail to serialize.
+        }
+        send(command);
+    }
+
     /**
      * Runs one cracking tool over one saved capture. {@code wordlists} are absolute paths the
      * engine can read; the booleans select the default-password list, the AP's SSID-derived
