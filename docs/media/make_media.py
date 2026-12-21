@@ -164,7 +164,7 @@ def hero(frames: int = 30) -> list[Image.Image]:
     subtitle = font("Inter.ttf", 23)
     chip = font("Inter.ttf", 15, "Medium")
 
-    word = gradient_text("OPX OSS", headline, ((255, 255, 255), (125, 211, 252)))
+    word = gradient_text("OPX WiFi", headline, ((255, 255, 255), (125, 211, 252)))
 
     images = []
     for index in range(frames):

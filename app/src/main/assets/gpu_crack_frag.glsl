@@ -1,5 +1,5 @@
 #version 300 es
-// OPX OSS GPU cracker: PBKDF2-HMAC-SHA1 (4096 rounds, 32-byte output) in one fragment.
+// OPX WiFi GPU cracker: PBKDF2-HMAC-SHA1 (4096 rounds, 32-byte output) in one fragment.
 //
 // One fragment (pixel) per candidate passphrase. uPass holds the candidates, one row per
 // candidate: 16 texels of RGBA8 = the 64-byte zero-padded HMAC key block (passphrase bytes).

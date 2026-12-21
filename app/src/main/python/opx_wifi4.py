@@ -96,6 +96,8 @@ _lock = threading.RLock()
 _vault = None
 _watcher = None
 _captures_dir = None
+_captures_cache = None
+_captures_version = 0
 _job_id = None
 _default_password_count = None
 #: True once the finished campaign's key (WEP/WPS) has been written to the vault.
@@ -344,20 +346,23 @@ def set_captures_dir(path):
     process's cwd; on Android that is not a writable place, so every save the vault attempted
     failed. The app passes an absolute path (``filesDir/captures``) before any other call.
     """
-    global _captures_dir, _vault, _watcher
+    global _captures_dir, _vault, _watcher, _captures_cache, _captures_version
     if not path:
         return False
     from wifi4.persist.config import Config
 
     target = str(path)
-    Path(target).mkdir(parents=True, exist_ok=True)
-    if _captures_dir != target:
-        # A different directory means a different index; rebuild both halves. This also covers the
-        # vault an early status poll may have built against the desktop default directory.
-        _vault = None
-        _watcher = None
-    Config.captures_dir = target
-    _captures_dir = target
+    with _lock:
+        Path(target).mkdir(parents=True, exist_ok=True)
+        if _captures_dir != target:
+            # A different directory means a different index; rebuild both halves. This also covers the
+            # vault an early status poll may have built against the desktop default directory.
+            _vault = None
+            _watcher = None
+            _captures_cache = None
+            _captures_version += 1
+        Config.captures_dir = target
+        _captures_dir = target
     return True
 
 
@@ -376,7 +381,17 @@ def _vault_state():
             _vault.manager.register_tool(GpuCrackTool())
             # The crack sheet's "SSIDs probed by nearby clients" switch reads the sink's set.
             _vault.set_probed_ssids_source(_session_probed_ssids)
+            # Any save, delete or refresh drops the cached captures JSON.
+            _vault.subscribe(_invalidate_captures)
         return _vault, _watcher
+
+
+def _invalidate_captures(_bssid=None):
+    """Forget the cached captures reply; the next call rebuilds it from wifi4's vault."""
+    global _captures_cache, _captures_version
+    with _lock:
+        _captures_cache = None
+        _captures_version += 1
 
 
 def _session_probed_ssids():
@@ -420,6 +435,11 @@ def poll_captures():
 
 def captures():
     """wifi4's capture index and recovered credentials, as the app's ``captures`` event."""
+    global _captures_cache
+    with _lock:
+        if _captures_cache is not None:
+            return _captures_cache
+        version = _captures_version
     from wifi4.models import CaptureType
 
     vault, _ = _vault_state()
@@ -479,9 +499,13 @@ def captures():
         })
     from wifi4.persist.config import Config
 
-    return json.dumps({"captures": rows, "credentials": credentials, "count": len(rows),
-                       "cracked": cracked, "bytes": total_bytes,
-                       "directory": Config.captures_dir})
+    payload = json.dumps({"captures": rows, "credentials": credentials, "count": len(rows),
+                          "cracked": cracked, "bytes": total_bytes,
+                          "directory": Config.captures_dir})
+    with _lock:
+        if _captures_version == version:
+            _captures_cache = payload
+    return payload
 
 
 def _find_capture(capture):

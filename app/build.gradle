@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace 'com.opx.oss'
+    namespace 'opx.wifi'
     compileSdk 36
 
     defaultConfig {
-        applicationId "com.opx.oss"
+        applicationId "opx.wifi"
         // Android 6.0 and up, 32- and 64-bit ABIs alike.
         minSdk 24  // Chaquopy 17 (embedded CPython) requires API 24+
         // Android 14 behaviour: mandatory receiver exported flags, typed foreground

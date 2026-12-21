@@ -24,11 +24,17 @@ logger = logging.getLogger(__name__)
 
 #: Candidates per GPU batch: one fragment each, one readback per batch.
 BATCH = 1024
-#: The two load modes: Medium keeps batches small with a short rest between them so the
-#: phone's screen keeps drawing; High runs big batches back to back for top speed.
-MEDIUM_BATCH = 64
+#: The two load modes: High runs big batches back to back for top speed. Medium starts
+#: with a short probe batch, measures how long one GPU draw takes on this phone, then picks
+#: the batch size and rest so each draw stays short and the screen keeps getting GPU time.
 HIGH_BATCH = BATCH
-MEDIUM_REST_S = 0.05
+MEDIUM_PROBE_BATCH = 16
+MEDIUM_MIN_BATCH = 8
+MEDIUM_MAX_BATCH = 256
+MEDIUM_TARGET_S = 0.12     # longest one GPU draw may take before it feels like a freeze
+MEDIUM_MIN_REST_S = 0.01
+MEDIUM_MAX_REST_S = 0.30
+MEDIUM_REST_RATIO = 0.6    # rest = 60% of the draw time, so the GPU is idle part of the time
 
 _provider = None
 _available = False
@@ -70,7 +76,7 @@ def profiles() -> list[dict]:
         high_desc = "Maximum speed · Phone may lag or get hot"
     return [
         {"id": "medium", "label": "Medium", "recommended": True,
-         "description": "Smooth screen · Runs cooler"},
+         "description": "Smooth screen · Auto-tunes to this phone"},
         {"id": "high", "label": "High", "recommended": False,
          "description": high_desc},
     ]
@@ -111,8 +117,10 @@ class GpuCrackTool(CpuCrackTool):
 
     def __init__(self) -> None:
         super().__init__()
-        self._batch = MEDIUM_BATCH
-        self._rest = MEDIUM_REST_S
+        self._batch = MEDIUM_PROBE_BATCH
+        self._rest = 0.0
+        self._adaptive = True
+        self._first_batch = True
 
     def auto_crack_config(self):
         # Auto-crack stays on the CPU cracker: the GPU tool is only run when chosen.
@@ -121,10 +129,26 @@ class GpuCrackTool(CpuCrackTool):
     def _start_wordlist(self, job, queue) -> None:
         mode = str((job.config or {}).get("gpu_mode") or "medium").strip().lower()
         if mode == "high":
-            self._batch, self._rest = HIGH_BATCH, 0.0
+            self._batch, self._rest, self._adaptive = HIGH_BATCH, 0.0, False
         else:
-            self._batch, self._rest = MEDIUM_BATCH, MEDIUM_REST_S
+            # Medium: probe with a tiny batch; _tune_medium sets the real batch and rest
+            # from the time that draw actually took on this phone.
+            self._batch, self._rest, self._adaptive = MEDIUM_PROBE_BATCH, 0.0, True
+        self._first_batch = True
         super()._start_wordlist(job, queue)
+
+    def _tune_medium(self, elapsed: float, count: int) -> None:
+        """Pick the next batch and rest from how long the last GPU draw took."""
+        per_candidate = elapsed / max(count, 1)
+        wanted = int(MEDIUM_TARGET_S / max(per_candidate, 1e-6))
+        wanted = max(MEDIUM_MIN_BATCH, min(MEDIUM_MAX_BATCH, wanted))
+        # Round down to a multiple of the smallest batch.
+        batch = max(MEDIUM_MIN_BATCH,
+                    (wanted // MEDIUM_MIN_BATCH) * MEDIUM_MIN_BATCH)
+        self._batch = batch
+        draw = per_candidate * batch
+        self._rest = max(MEDIUM_MIN_REST_S,
+                         min(MEDIUM_MAX_REST_S, draw * MEDIUM_REST_RATIO))
 
     def _crack(self, run: _WordlistRun) -> None:
         try:
@@ -141,10 +165,20 @@ class GpuCrackTool(CpuCrackTool):
                     return
                 batch.append(psk)
                 if len(batch) >= self._batch:
+                    count = len(batch)
+                    started = time.monotonic()
                     self._flush(provider, batch, run)
+                    elapsed = time.monotonic() - started
                     batch.clear()
                     if not run.lines_by_essid:
                         return
+                    if self._adaptive:
+                        # The first draw builds the GPU context and shader, so its time says
+                        # nothing about speed; start tuning from the second draw.
+                        if self._first_batch:
+                            self._first_batch = False
+                        else:
+                            self._tune_medium(elapsed, count)
                     if self._rest > 0:
                         time.sleep(self._rest)
             if batch:

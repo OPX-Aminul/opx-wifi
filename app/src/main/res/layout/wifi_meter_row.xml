@@ -19,7 +19,7 @@
         android:textSize="8sp"
         android:textStyle="bold" />
 
-    <com.opx.oss.SparklineView
+    <opx.wifi.SparklineView
         android:id="@+id/meter_graph"
         android:layout_width="0dp"
         android:layout_height="22dp"

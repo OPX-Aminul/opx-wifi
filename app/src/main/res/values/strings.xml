@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OPX OSS</string>
+    <string name="app_name">OPX WiFi</string>
 
     <!-- First-run welcome, Stryker's intro with this app's four steps. -->
     <string name="notification_state_downloading">Downloading runtime… %1$d%% · %2$s</string>
@@ -15,8 +15,8 @@
     <string name="nav_section_about">ABOUT</string>
     <string name="nav_footer">Native engine · authorized testing only</string>
 
-    <string name="home_title">OPX OSS</string>
-    <string name="home_subtitle">All-in-one wireless toolkit. No terminal, no second app: the engine runs inside OPX OSS.</string>
+    <string name="home_title">OPX WiFi</string>
+    <string name="home_subtitle">All-in-one wireless toolkit. No terminal, no second app: the engine runs inside OPX WiFi.</string>
     <string name="home_runtime_title">Runtime</string>
     <string name="home_section_runtime">Runtime</string>
     <string name="home_runtime_ready">Native engine</string>
@@ -109,11 +109,11 @@
     <string name="logs_cleared">Logs cleared</string>
     <string name="logs_copied">All logs copied</string>
     <string name="logs_share">Share logs</string>
-    <string name="logs_subject">OPX OSS logs</string>
+    <string name="logs_subject">OPX WiFi logs</string>
 
     <string name="notification_channel_name">OPX engine</string>
     <string name="notification_channel_description">Keeps the OPX engine running.</string>
-    <string name="notification_title">OPX OSS</string>
+    <string name="notification_title">OPX WiFi</string>
     <string name="notification_state_starting">Starting the engine…</string>
     <string name="notification_state_installing">Starting the engine…</string>
     <string name="notification_state_failed">Engine error — open the app for details</string>
@@ -303,6 +303,7 @@
     <string name="cred_section_saved">RECOVERED CREDENTIALS</string>
     <string name="cred_status_count">%1$d saved</string>
     <string name="cred_status_empty">Nothing saved yet</string>
+    <string name="cred_status_loading">Loading keys…</string>
     <string name="cred_empty_title">No saved passwords yet</string>
     <string name="cred_empty_body">A WPS PIN, an open Push-Button window or a cracked handshake lands
         here automatically, with the source named.</string>
@@ -329,6 +330,7 @@
     <string name="cred_close">Close</string>
     <string name="cred_copied">Copied</string>
     <string name="hs_status_empty">No captures yet</string>
+    <string name="hs_status_loading">Loading captures…</string>
     <string name="hs_status_count">%1$d captures · %2$d cracked</string>
     <string name="hs_storage_path">the engine\'s capture directory</string>
     <string name="hs_action_refresh">Refresh</string>
@@ -356,7 +358,7 @@
     <string name="hc_gpu_device_found">Detected: %1$s</string>
     <string name="hc_gpu_recommended">Recommended</string>
     <string name="hc_gpu_mode_medium">Medium · Recommended</string>
-    <string name="hc_gpu_mode_medium_desc">Smooth screen · Runs cooler</string>
+    <string name="hc_gpu_mode_medium_desc">Smooth screen · Auto-tunes to this phone</string>
     <string name="hc_gpu_mode_high">High</string>
     <string name="hc_gpu_mode_high_desc">Maximum speed · Phone may lag or get hot</string>
     <string name="hc_gpu_mode_high_weak">Maximum speed · May lag heavily on this phone</string>
@@ -437,6 +439,6 @@
     <string name="home_kicker">Pocket wireless lab</string>
     <string name="home_tool_about">About</string>
     <string name="home_tool_about_body">Version, licence and responsible use</string>
-    <string name="settings_about">About OPX OSS</string>
+    <string name="settings_about">About OPX WiFi</string>
     <string name="settings_about_body">App version, licence and responsible use</string>
 </resources>

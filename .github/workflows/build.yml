@@ -52,14 +52,14 @@ jobs:
       - name: Collect artifacts
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/OPX-OSS-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk out/OPX-OSS-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/OPX-WiFi-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk out/OPX-WiFi-release.apk
           ls -lh out
 
       - name: Upload APKs
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: opx-oss-apk
+          name: opx-wifi-apk
           path: out/*.apk
           if-no-files-found: error
 
@@ -78,7 +78,7 @@ jobs:
           fi
           gh release create "$tag" out/*.apk \
             --target "$GITHUB_SHA" \
-            --title "OPX OSS ${tag}" \
+            --title "OPX WiFi ${tag}" \
             --notes "Automated build of commit ${GITHUB_SHA:0:7} (${GITHUB_REF_NAME}), run #${GITHUB_RUN_NUMBER}.
 
           Debug and release APKs, signed with the repository keystore so a new build installs

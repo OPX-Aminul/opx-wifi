@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OPX OSS"
+rootProject.name = "OPX WiFi"
 // One app, no terminal modules: the terminal UI was removed, the userland is driven by the
 // headless engine service instead.
 include ':app'
