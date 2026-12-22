@@ -3,6 +3,14 @@ plugins {
     id 'com.chaquo.python'
 }
 
+// Final release version (no alpha/beta tags). CI passes -PopxVersionName=<version>; when it is
+// absent (local builds, or the workflow's automatic bump) the base version below is used.
+def opxBaseVersion = "0.3.0"
+def opxVersionName = (findProperty("opxVersionName") ?: opxBaseVersion).toString()
+// -PopxAbis=arm64-v8a,x86_64 (64-bit) or -PopxAbis=armeabi-v7a,x86 (32-bit); default ships all.
+def opxAbis = (findProperty("opxAbis") ?: "arm64-v8a,armeabi-v7a,x86_64,x86")
+        .toString().split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+
 android {
     namespace 'opx.wifi'
     compileSdk 36
@@ -23,13 +31,14 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER") != null
                 ? 1000 + System.getenv("GITHUB_RUN_NUMBER").toInteger()
                 : 22
-        versionName "0.3.0-alpha.1"
+        versionName opxVersionName
         vectorDrawables.useSupportLibrary = true
 
-        // The Python runtime and libusb are native. Chaquopy 17 (Python 3.12) has no 32-bit ARM
-        // build, so the shipped ABIs are 64-bit ARM plus the emulator.
+        // The Python runtime and libusb are native. Chaquopy 17 supports the 32-bit ABIs
+        // (armeabi-v7a, x86) only on Python 3.11 and older, so the app pins Python 3.11 and
+        // ships both 64-bit (arm64-v8a, x86_64) and 32-bit (armeabi-v7a, x86) ABIs.
         ndk {
-            abiFilters 'arm64-v8a', 'x86_64'
+            abiFilters.addAll(opxAbis)
         }
     }
 
@@ -103,7 +112,8 @@ dependencies {
 chaquopy {
     defaultConfig {
         // Chaquopy 17 needs the build interpreter to match the app's Python exactly.
-        version "3.12"
+        // 3.11 is the newest version that still has the 32-bit ABIs (armeabi-v7a, x86).
+        version "3.11"
         buildPython System.getenv("OPX_BUILD_PYTHON") ?: "/usr/bin/python3"
         // No pip packages: usb_shim.py covers PyUSB's surface for the drivers.
     }

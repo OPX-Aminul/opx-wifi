@@ -25,8 +25,11 @@ import traceback
 
 import usb_shim
 
-#: fd -> session dict(driver, device, callback, vid, pid, entry, family).
+#: fd (or virtual-card key, e.g. "root") -> session dict(driver, device, callback, vid, pid,
+#: entry, family). USB cards are keyed by their usbfs fd; the rooted internal-WiFi card is a
+#: virtual session added by opx_rootmon with device=None.
 _sessions = {}
+_last_key = None
 _loop = None
 _thread = None
 _lock = threading.Lock()
@@ -121,21 +124,52 @@ def start(fd, vendor, product, callback):
         _sessions[key] = {"driver": driver, "device": device, "callback": callback,
                           "vid": int(vendor), "pid": int(product), "entry": entry,
                           "family": family}
+        global _last_key
+        _last_key = key
         return getattr(driver, "mac_address", None)
+
+
+def add_virtual_session(key, driver, callback=None, entry=None, family="rootmon"):
+    """Register a card that is not a USB device (the rooted internal-WiFi radio).
+
+    A later :func:`stop` for the key closes the driver like any USB session.
+    """
+    global _last_key
+    with _lock:
+        _sessions[key] = {"driver": driver, "device": None, "callback": callback,
+                          "vid": None, "pid": None, "entry": entry, "family": family}
+        _last_key = key
+    return key
+
+
+def remove_virtual_session(key):
+    """Drop a virtual session without going through USB teardown."""
+    global _last_key
+    with _lock:
+        _sessions.pop(key, None)
+        if _last_key == key:
+            _last_key = next(reversed(_sessions), None) if _sessions else None
 
 
 def sessions():
     """Every open card, oldest first: what wifi4's ``WlanArray`` pools."""
-    return [dict(key=key, **session) for key, session in sorted(_sessions.items())]
+    ordered = sorted(_sessions.items(),
+                     key=lambda item: (0, item[0]) if isinstance(item[0], int)
+                     else (1, str(item[0])))
+    return [dict(key=key, **session) for key, session in ordered]
 
 
 def _session(key=None):
-    """The session a call targets: its fd, or the most recently opened card when omitted."""
+    """The session a call targets: its fd (or virtual key), or the most recently opened
+    card when omitted."""
     if not _sessions:
         return None
     if key is None:
-        return _sessions[max(_sessions)]
-    return _sessions.get(int(key))
+        return _sessions.get(_last_key)
+    try:
+        return _sessions.get(int(key))
+    except (TypeError, ValueError):
+        return _sessions.get(key)
 
 
 async def _connect(driver):
@@ -211,8 +245,13 @@ def acks(session):
 
 def stop(session=None):
     """Close one card's session, or every card when ``session`` is omitted."""
+    global _last_key
     with _lock:
-        keys = list(_sessions) if session is None else [int(session)]
+        if session is None:
+            keys = list(_sessions)
+        else:
+            target_session = _session(session)
+            keys = [key for key, value in _sessions.items() if value is target_session]
         for key in keys:
             target = _sessions.pop(key, None)
             if target is None:
@@ -221,10 +260,14 @@ def stop(session=None):
                 _run(target["driver"].close(), timeout=15.0)
             except Exception:
                 traceback.print_exc(file=sys.stderr)
-            try:
-                target["device"].close()
-            except Exception:
-                pass
+            device = target.get("device")
+            if device is not None:
+                try:
+                    device.close()
+                except Exception:
+                    pass
+            if _last_key == key:
+                _last_key = next(reversed(_sessions), None) if _sessions else None
 
 
 def family():

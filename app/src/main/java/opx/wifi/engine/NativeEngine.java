@@ -26,6 +26,7 @@ import opx.wifi.engine.chips.firmware.FirmwareStore;
 import opx.wifi.engine.chips.ChipRegistry;
 import opx.wifi.engine.chips.Driver;
 import opx.wifi.engine.chips.PythonChip;
+import opx.wifi.engine.chips.RootChip;
 import opx.wifi.engine.dot11.Eapol;
 import opx.wifi.engine.dot11.Mac;
 import opx.wifi.engine.dot11.Parser;
@@ -77,6 +78,8 @@ public final class NativeEngine {
     private final java.util.Set<String> silenced =
             java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     private volatile WifiChip chip;
+    /** Rooted WPS through wpa_supplicant (works without monitor mode or injection). */
+    private volatile RootSupplicant wpsSupplicant;
     /** Every adapter wifi4's array pools, by USB path; the first one is also {@link #chip}. */
     private final java.util.Map<String, WifiChip> cards = new java.util.LinkedHashMap<>();
     private volatile Campaign campaign;
@@ -243,10 +246,17 @@ public final class NativeEngine {
                 case "wifi4_targets":
                     wifi4Targets();
                     break;
-                case "wifi4_attack":
-                    wifi4Attack(command.optString("kind"), command.optString("bssid"),
-                            command.optJSONObject("options"));
+                case "wifi4_attack": {
+                    String kind = command.optString("kind");
+                    String bssid = command.optString("bssid");
+                    JSONObject options = command.optJSONObject("options");
+                    if (("wps".equals(kind) || "pin".equals(kind)) && rootSupplicantActive()) {
+                        startRootSupplicantWps(bssid, options);
+                    } else {
+                        wifi4Attack(kind, bssid, options);
+                    }
                     break;
+                }
                 case "wifi4_stop_attack":
                     wifi4StopAttack();
                     break;
@@ -279,7 +289,12 @@ public final class NativeEngine {
                     // Portal and Evil Twin are wifi4 campaigns; the Java engine has no portal,
                     // so routing them by "attached" silently turned Start AP into an error.
                     String kind = command.optString("kind");
-                    if (wifi4Attached || "portal".equals(kind) || "eviltwin".equals(kind)
+                    if (("wps".equals(kind) || "pin".equals(kind)) && rootSupplicantActive()) {
+                        // Rooted phone: WPS goes through wpa_supplicant, so a chip without
+                        // monitor mode or packet injection still runs the attack.
+                        startRootSupplicantWps(command.optString("bssid"),
+                                command.optJSONObject("options"));
+                    } else if (wifi4Attached || "portal".equals(kind) || "eviltwin".equals(kind)
                             || "saenguine".equals(kind)) {
                         wifi4AttackCommand(command);
                     } else {
@@ -335,7 +350,29 @@ public final class NativeEngine {
             }
             devices.put(entry);
         }
+        if (rootModeEnabled()) {
+            boolean granted = RootMonitor.rootAvailable();
+            JSONObject entry = new JSONObject();
+            entry.put("path", RootMonitor.PATH);
+            entry.put("name", "internal");
+            entry.put("vendor_id", 0);
+            entry.put("product_id", 0);
+            entry.put("model", granted ? "Internal WiFi (root monitor)" : "Internal WiFi (root access needed)");
+            entry.put("supported", granted);
+            entry.put("firmware", JSONObject.NULL);
+            entry.put("description", granted ? "Internal WiFi (root monitor)" : "Internal WiFi (grant root access)");
+            entry.put("chipset", granted ? "rootmon" : JSONObject.NULL);
+            entry.put("firmware_bundled", false);
+            entry.put("root", true);
+            devices.put(entry);
+        }
         emit(event("devices").put("devices", devices).put("usb", usbState()));
+    }
+
+    /** True when the user turned on the rooted internal-WiFi radio in Settings. */
+    private boolean rootModeEnabled() {
+        return context.getSharedPreferences("opx_settings", Context.MODE_PRIVATE)
+                .getBoolean("root_mode", false);
     }
 
     /** Tune the adapter across the plan and fold every beacon it hears into the book. */
@@ -346,7 +383,9 @@ public final class NativeEngine {
         }
         String path = firstSupportedDevice();
         if (path == null) {
-            error("no supported adapter is attached");
+            error(rootModeEnabled()
+                    ? "no adapter is attached, and root mode has no internal WiFi access"
+                    : "no supported adapter is attached");
             return;
         }
         scan.clear();
@@ -477,6 +516,14 @@ public final class NativeEngine {
             // The cached card died (unplug, firmware crash): wifi4's array died with it, so
             // both sides are dropped before this path opens a fresh one.
             releaseRadio();
+        }
+        if (RootMonitor.PATH.equals(path)) {
+            RootChip root = new RootChip(context);
+            root.connect(null);
+            chip = root;
+            cards.put(path, root);
+            emitQuietly(statusEvent());
+            return root;
         }
         UsbManager manager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
         UsbDevice device = manager == null ? null : device(manager, path);
@@ -882,7 +929,9 @@ public final class NativeEngine {
      */
     private void wifi4Scan(int seconds, int intervalMs) throws Exception {
         if (firstSupportedDevice() == null) {
-            error("no supported adapter is attached");
+            error(rootModeEnabled()
+                    ? "no adapter is attached, and root mode has no internal WiFi access"
+                    : "no supported adapter is attached");
             return;
         }
         openAllChips();
@@ -1583,6 +1632,23 @@ public final class NativeEngine {
      * attackable.
      */
     private void releaseRadio() {
+        RootSupplicant supplicant = wpsSupplicant;
+        if (supplicant != null && supplicant.isRunning()) {
+            // A supplicant WPS campaign owns no card, so stop it directly as well.
+            try {
+                PythonChip.backendBool("stop_attack");
+            } catch (Throwable ignored) {
+                // Its runtime may already be gone with the card.
+            }
+            try {
+                supplicant.stop();
+            } catch (RuntimeException ignored) {
+                // Already stopped.
+            }
+        }
+        wifi4AttackRunning = false;
+        wifi4Kind = null;
+        wifi4Bssid = null;
         boolean wasWifi4 = wifi4Attached;
         wifi4Attached = false;
         wifi4Scanning = false;
@@ -1678,7 +1744,91 @@ public final class NativeEngine {
         }
         // Which ids were passed over, so "no adapter" is distinguishable from "no driver".
         if (seen.length() > 0) AppLog.info("OpxEngine", "no driver claimed: " + seen);
+        // No USB adapter: fall back to the rooted internal WiFi chip when the user enabled it.
+        if (rootModeEnabled() && RootMonitor.rootAvailable()) return RootMonitor.PATH;
         return null;
+    }
+
+    /** True when a USB adapter the engine can drive is attached (it takes priority over root). */
+    private boolean usbAdapterAttached() {
+        UsbManager manager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
+        try {
+            for (String path : UsbFd.list()) {
+                UsbDevice device = manager == null ? null : device(manager, path);
+                if (device != null && ChipRegistry.hasDriver(context, device.getVendorId(),
+                        device.getProductId())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // No bridge: no adapter.
+        }
+        return false;
+    }
+
+    /**
+     * True when the phone's own rooted WiFi radio is the one in use, so WPS should run through
+     * wpa_supplicant. A USB adapter keeps wifi4's own monitor-mode WPS campaign.
+     */
+    private boolean rootSupplicantActive() {
+        if (!rootModeEnabled() || !RootMonitor.rootAvailable()) return false;
+        if (chip instanceof RootChip) return true;
+        return !usbAdapterAttached();
+    }
+
+    /**
+     * Run the WPS PIN attack on the rooted internal WiFi through {@code wpa_supplicant}.
+     * No monitor mode and no frame injection are needed: the supplicant does the WPS exchange.
+     */
+    private void startRootSupplicantWps(String bssid, JSONObject options) {
+        if (bssid == null || bssid.isEmpty()) {
+            error("no target BSSID");
+            return;
+        }
+        JSONObject settings = new JSONObject();
+        if (options != null) {
+            try {
+                settings = new JSONObject(options.toString());
+            } catch (Exception ignored) {
+                // An unreadable options object only means the defaults are used.
+            }
+        }
+        try {
+            AccessPoint target = scan.get(bssid.toLowerCase(java.util.Locale.US));
+            if (settings.optString("ssid", "").isEmpty() && target != null) {
+                settings.put("ssid", target.ssid);
+            }
+            if (!settings.has("channel") && target != null && target.channel > 0) {
+                settings.put("channel", target.channel);
+            }
+            settings.put("root_supplicant", true);
+        } catch (Exception ignored) {
+            // Plain values only.
+        }
+
+        // wpa_supplicant needs the interface in managed mode: release the root monitor first,
+        // and leave Android WiFi off (the supplicant takes the interface over next).
+        if (scanEngine.isRunning()) scanEngine.stop();
+        WifiChip stopping = chip;
+        if (stopping instanceof RootChip) {
+            try {
+                ((RootChip) stopping).closeForSupplicant();
+            } catch (Exception failed) {
+                AppLog.info("OpxEngine", "closing the root monitor: " + failed.getMessage());
+            }
+        }
+        if (stopping != null || wifi4Attached) releaseRadio();
+
+        try {
+            PythonChip.ensurePython(context);
+            if (wpsSupplicant == null) wpsSupplicant = new RootSupplicant(context);
+            PythonChip.callIn("opx_wifi4", "set_supplicant", wpsSupplicant);
+        } catch (Throwable failed) {
+            AppLog.error("OpxEngine", failed);
+            error("the WPS supplicant could not be set up: " + failed.getMessage());
+            return;
+        }
+        wifi4Attack("pin", bssid, settings);
     }
 
     /** Every AP with the attacks the engine can actually run against it. */
@@ -1842,6 +1992,10 @@ public final class NativeEngine {
             return;
         }
         String mapped = "wps".equals(kind) ? "pin" : kind;
+        if ("pin".equals(mapped) && rootSupplicantActive()) {
+            startRootSupplicantWps(bssid, command.optJSONObject("options"));
+            return;
+        }
         switch (mapped) {
             case "deauth":
             case "pmkid":

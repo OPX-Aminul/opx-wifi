@@ -142,6 +142,8 @@
     <string name="settings_storage_denied">Storage permission was not granted in first-run setup</string>
     <string name="settings_open">Settings</string>
     <string name="wifi_location_missing">Location permission is missing; grant it in app settings</string>
+    <string name="settings_root">Rooted internal WiFi</string>
+    <string name="settings_root_body">Use the phone\'s own WiFi chip through root instead of a USB adapter. Monitor attacks need a chip that allows monitor mode. WPS uses wpa_supplicant and works even if the chip does not support monitor mode or packet injection. WiFi turns off while it runs.</string>
     <string name="settings_dfs">DFS channels</string>
     <string name="settings_dfs_body">Scan 5 GHz channels 52–64 and 100–144. Shared with radar; most countries only allow transmitting while an AP is active.</string>
     <string name="settings_log_level">Log level</string>

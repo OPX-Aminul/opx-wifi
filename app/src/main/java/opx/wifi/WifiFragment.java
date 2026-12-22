@@ -1119,6 +1119,19 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             launchAttack(kind, target, options);
             return;
         }
+        if ("wps".equals(kind)) {
+            // The rooted supplicant path needs the target's name and channel with the command
+            // (it has no scan table of its own); non-root WPS ignores these options.
+            JSONObject options = new JSONObject();
+            try {
+                options.put("ssid", target.ssid == null ? "" : target.ssid)
+                        .put("channel", target.channel);
+            } catch (org.json.JSONException ignored) {
+                // Two plain values.
+            }
+            launchAttack(kind, target, options);
+            return;
+        }
         launchAttack(kind, target, null);
     }
 
@@ -1268,6 +1281,7 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             case "pmkid":
                 return R.string.wifi_attack_pmkid;
             case "wps":
+            case "pin":
                 return R.string.wifi_attack_wps;
             case "wep":
                 return R.string.wifi_attack_wep;
@@ -1294,6 +1308,7 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             case "pmkid":
                 return R.string.wifi_attack_pmkid_desc;
             case "wps":
+            case "pin":
                 return R.string.wifi_attack_wps_desc;
             case "wep":
                 return R.string.wifi_attack_wep_desc;
@@ -1320,6 +1335,7 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             case "pmkid":
                 return R.drawable.key;
             case "wps":
+            case "pin":
                 return R.drawable.fiber_pin;
             case "wep":
                 return R.drawable.autopixie;
@@ -1346,6 +1362,7 @@ public class WifiFragment extends Fragment implements WifiBridge.Listener, OpxSe
             case "pmkid":
                 return R.raw.brutehydra;
             case "wps":
+            case "pin":
                 return R.raw.meteor;
             case "wep":
                 return R.raw.atom2;

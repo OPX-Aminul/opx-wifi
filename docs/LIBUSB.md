@@ -9,5 +9,6 @@ Build it with `scripts/build-libusb.sh` (needs `ANDROID_NDK_HOME`). Expected lay
     jniLibs/arm64-v8a/libusb-1.0.so
     jniLibs/armeabi-v7a/libusb-1.0.so
     jniLibs/x86_64/libusb-1.0.so
+    jniLibs/x86/libusb-1.0.so
 
 libusb is LGPL-2.1; keep it dynamically linked and ship its licence text with the APK.

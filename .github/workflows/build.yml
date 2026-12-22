@@ -6,6 +6,19 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      abi:
+        description: 'Which APK to build. both (or all) = 64-bit and 32-bit together.'
+        type: choice
+        default: both
+        options:
+          - both
+          - 64-bit
+          - 32-bit
+      version:
+        description: 'Release version as X.Y.Z (final only, e.g. 0.4.0). Leave empty to bump automatically.'
+        required: false
+        type: string
 
 # Read-only by default; the build job below overrides with write for publishing.
 permissions:
@@ -15,19 +28,30 @@ jobs:
   build:
     runs-on: ubuntu-latest
     # Job-level (step-level permissions are not supported): this job builds, uploads
-    # artifacts and publishes the release, so it needs write; the workflow default
+    # artifacts and publishes the releases, so it needs write; the workflow default
     # above stays read-only for every future job.
     permissions:
       contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # Full history + tags: the automatic version bump reads the latest vX.Y.Z tag.
+          fetch-depth: 0
 
       - name: Set up JDK
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
+
+      # Chaquopy 17 supports the 32-bit ABIs (armeabi-v7a, x86) only on Python 3.11 and older,
+      # and its build interpreter must match the app's Python (3.11).
+      - name: Set up Python for Chaquopy
+        id: python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
 
       # The engine ships inside the APK (Java + embedded CPython): nothing is downloaded
       # or installed at runtime. Guard against a stray staged payload sneaking back into
@@ -44,16 +68,83 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
-      - name: Build APKs
+      # Decides the version name (manual input, tag, or automatic bump) and which ABIs to
+      # build. Final versions only: alpha/beta suffixes are rejected.
+      - name: Resolve version and targets
+        id: version
+        env:
+          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          INPUT_VERSION: ${{ inputs.version }}
+          TARGET: ${{ inputs.abi }}
         run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug assembleRelease --stacktrace
+          set -euo pipefail
+          base=$(grep -oE 'opxBaseVersion = "[0-9]+\.[0-9]+\.[0-9]+"' app/build.gradle | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          if [ -z "$base" ]; then
+            echo "ERROR: opxBaseVersion not found in app/build.gradle" >&2
+            exit 1
+          fi
 
-      - name: Collect artifacts
+          if [ -n "$TAG_NAME" ]; then
+            version="${TAG_NAME#v}"
+            version="${version%-64bit}"
+            version="${version%-32bit}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "ERROR: tag '$TAG_NAME' does not contain a final version (X.Y.Z)" >&2
+              exit 1
+            fi
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="${INPUT_VERSION#v}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "ERROR: version '$INPUT_VERSION' is not a final X.Y.Z version (no alpha/beta suffix)" >&2
+              exit 1
+            fi
+          else
+            latest=$(git tag -l 'v*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)(-(64|32)bit)?$/\1/p' | sort -V | tail -1)
+            if [ -z "$latest" ]; then
+              version="$base"
+            elif [ "$latest" = "$base" ] || [ "$(printf '%s\n%s\n' "$base" "$latest" | sort -V | tail -1)" != "$base" ]; then
+              IFS=. read -r major minor patch <<< "$latest"
+              version="$major.$minor.$((patch + 1))"
+            else
+              version="$base"
+            fi
+          fi
+
+          target="${TARGET:-both}"
+          build64=0
+          build32=0
+          case "$target" in
+            both|all|"") build64=1; build32=1 ;;
+            64|64bit|64-bit|arm64|arm64-v8a) build64=1 ;;
+            32|32bit|32-bit|arm|armv7|armeabi-v7a) build32=1 ;;
+            *) echo "ERROR: unknown ABI selection '$target' (use both, 64-bit or 32-bit)" >&2; exit 1 ;;
+          esac
+
+          echo "Building version $version (64-bit=$build64, 32-bit=$build32)"
+          {
+            echo "version=$version"
+            echo "build64=$build64"
+            echo "build32=$build32"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build APKs
+        env:
+          OPX_BUILD_PYTHON: ${{ steps.python.outputs.python-path }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD64: ${{ steps.version.outputs.build64 }}
+          BUILD32: ${{ steps.version.outputs.build32 }}
         run: |
+          set -euo pipefail
+          chmod +x ./gradlew
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/OPX-WiFi-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk out/OPX-WiFi-release.apk
+          if [ "$BUILD64" = "1" ]; then
+            ./gradlew --no-daemon assembleRelease -PopxAbis=arm64-v8a,x86_64 -PopxVersionName="$VERSION" --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "out/OPX-WiFi-v${VERSION}-64bit.apk"
+          fi
+          if [ "$BUILD32" = "1" ]; then
+            ./gradlew --no-daemon assembleRelease -PopxAbis=armeabi-v7a,x86 -PopxVersionName="$VERSION" --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "out/OPX-WiFi-v${VERSION}-32bit.apk"
+          fi
           ls -lh out
 
       - name: Upload APKs
@@ -64,23 +155,45 @@ jobs:
           if-no-files-found: error
 
       # Artifacts expire and live behind the run page, so every dispatched or tagged build also
-      # becomes a Release: the APK is then downloadable straight from the Releases section.
-      - name: Publish release
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+      # becomes a Release: each architecture family gets its own final release.
+      - name: Publish 64-bit release
+        if: steps.version.outputs.build64 == '1' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            tag="$GITHUB_REF_NAME"
+          tag="v${VERSION}-64bit"
+          asset="out/OPX-WiFi-v${VERSION}-64bit.apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
           else
-            tag="v0.3.0-alpha.1-build${GITHUB_RUN_NUMBER}"
-          fi
-          gh release create "$tag" out/*.apk \
-            --target "$GITHUB_SHA" \
-            --title "OPX WiFi ${tag}" \
-            --notes "Automated build of commit ${GITHUB_SHA:0:7} (${GITHUB_REF_NAME}), run #${GITHUB_RUN_NUMBER}.
+            gh release create "$tag" "$asset" \
+              --target "$GITHUB_SHA" \
+              --title "OPX WiFi v${VERSION} (64-bit)" \
+              --notes "Final 64-bit release of OPX WiFi v${VERSION} (arm64-v8a, x86_64).
 
-          Debug and release APKs, signed with the repository keystore so a new build installs
-          over the previous one. ABIs: arm64-v8a, x86_64 (the embedded CPython runtime has no
-          32-bit ARM build)."
+          Built from commit ${GITHUB_SHA:0:7} (${GITHUB_REF_NAME}), run #${GITHUB_RUN_NUMBER}.
+          Signed with the repository keystore so it installs over the previous version."
+          fi
+
+      - name: Publish 32-bit release
+        if: steps.version.outputs.build32 == '1' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}-32bit"
+          asset="out/OPX-WiFi-v${VERSION}-32bit.apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
+          else
+            gh release create "$tag" "$asset" \
+              --target "$GITHUB_SHA" \
+              --title "OPX WiFi v${VERSION} (32-bit)" \
+              --notes "Final 32-bit release of OPX WiFi v${VERSION} (armeabi-v7a, x86).
+
+          Built from commit ${GITHUB_SHA:0:7} (${GITHUB_REF_NAME}), run #${GITHUB_RUN_NUMBER}.
+          Signed with the repository keystore so it installs over the previous version."
+          fi

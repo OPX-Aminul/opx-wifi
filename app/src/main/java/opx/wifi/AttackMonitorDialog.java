@@ -185,7 +185,7 @@ final class AttackMonitorDialog {
         } else if ("pmkid".equals(kind)) {
             addStage("assoc", "Associating with the AP", "active");
             addStage("eapol", "Requesting the PMKID", "pending");
-        } else if ("wps".equals(kind)) {
+        } else if ("wps".equals(kind) || "pin".equals(kind)) {
             addStage("assoc", "Associating with the AP", "active");
             addStage("wps", "WPS exchange", "pending");
             addStage("pixie", "Pixie-dust computation", "pending");

@@ -80,6 +80,15 @@ public final class PythonChip implements Driver {
         ensureStarted(context);
     }
 
+    /**
+     * Call any embedded-Python module function after {@link #ensurePython}. Used by the rooted
+     * internal-radio bridge ({@code opx_rootmon}); reflection keeps the JVM build Android-free.
+     */
+    public static Object callIn(String module, String function, Object... args) {
+        if (!runtimeStarted) throw new IllegalStateException("embedded Python is not started");
+        return call(pythonModule(module), function, args);
+    }
+
     /** Call {@code opx_wifi4.<function>}; the backend answers in JSON text. */
     public static String backendText(String function, Object... args) {
         return text(call(pythonModule(BACKEND_MODULE), function, args));

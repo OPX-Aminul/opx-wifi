@@ -15,9 +15,9 @@ SRC="$WORK/libusb-${VERSION}"
 cd "$SRC/android"
 "$ANDROID_NDK_HOME/ndk-build" \
   NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni/libusb.mk NDK_APPLICATION_MK=jni/Application.mk \
-  APP_ABI="arm64-v8a x86_64" APP_PLATFORM=android-24 USE_PC_NAME=1 \
+  APP_ABI="arm64-v8a armeabi-v7a x86_64 x86" APP_PLATFORM=android-24 USE_PC_NAME=1 \
   NDK_OUT="$WORK/obj" NDK_LIBS_OUT="$WORK/libs" -j"$(nproc)"
-for abi in arm64-v8a x86_64; do
+for abi in arm64-v8a armeabi-v7a x86_64 x86; do
   mkdir -p "$ROOT/app/src/main/jniLibs/$abi"
   cp "$WORK/libs/$abi/libusb-1.0.so" "$ROOT/app/src/main/jniLibs/$abi/libusb-1.0.so"
   echo "built $abi"

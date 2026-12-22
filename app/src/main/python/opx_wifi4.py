@@ -425,6 +425,17 @@ def set_gpu_bridge(bridge=None, available=False, reason=""):
     return True
 
 
+#: Java ``RootSupplicant`` bridge for rooted WPS through wpa_supplicant (no monitor mode).
+_wps_bridge = None
+
+
+def set_supplicant(bridge=None):
+    """Record the Java supplicant bridge the rooted WPS campaign drives."""
+    global _wps_bridge
+    _wps_bridge = bridge
+    return True
+
+
 def poll_captures():
     """Let wifi4's AP watcher save the handshakes/PMKIDs its sink completed.
 
@@ -909,7 +920,6 @@ def attack(kind, bssid=None, options=None):
     every other campaign decides its own knobs, exactly as wifi4's TUI buttons do.
     """
     global _campaign, _kind, _bssid, _campaign_saved, _last_error
-    attach()
     settings = {}
     if isinstance(options, str) and options.strip():
         try:
@@ -922,8 +932,31 @@ def attack(kind, bssid=None, options=None):
         settings = {}
     if kind not in _CAMPAIGN_KEYS:
         raise ValueError(f"no wifi4 campaign called {kind!r}")
+    # The rooted internal WiFi runs WPS through wpa_supplicant: it needs no card in wifi4's
+    # array and no monitor mode, so it skips attach() entirely.
+    supplicant = bool(settings.get("root_supplicant"))
+    if supplicant:
+        if kind != "pin":
+            raise ValueError("the WPS supplicant only runs the WPS PIN attack")
+        if _wps_bridge is None:
+            raise RuntimeError("the root WPS helper is not ready")
+    else:
+        attach()
     ap = None
-    if bssid:
+    if supplicant:
+        key = str(bssid or "").lower()
+        if _array is not None:
+            ap = _array.access_points.get(key)
+        if ap is None:
+            from types import SimpleNamespace
+
+            name = str(settings.get("ssid") or "")
+            ap = SimpleNamespace(
+                bssid=key, ssid=name, ssid_bytes=name.encode("utf-8")[:32],
+                channel=int(settings.get("channel") or 0), last_beacon_frame=b"",
+                wps_version=None, wps=True, wps_locked=False,
+            )
+    elif bssid:
         ap = _array.access_points.get(str(bssid).lower())
         if ap is None and kind != "portal":
             raise ValueError(f"wifi4 has not seen {bssid}")
@@ -937,7 +970,11 @@ def attack(kind, bssid=None, options=None):
                 raise RuntimeError("a wifi4 campaign is already running")
         _log_lines.clear()
         _last_error = None
-        if kind == "portal":
+        if supplicant:
+            from opx_wps_sup import SupplicantWpsCampaign
+
+            campaign = SupplicantWpsCampaign(_wps_bridge, ap, settings)
+        elif kind == "portal":
             if ap is None:
                 # The capture outlives the session's AP table: host under the sheet's own name
                 # on a plain channel instead of refusing because no live beacon was seen.
@@ -1117,17 +1154,18 @@ def progress():
     out = {"lines": [], "counters": {}, "rates": {}, "kind": _kind, "bssid": _bssid,
            "log": list(_log_lines)}
     campaign = _campaign
-    if campaign is None or _array is None:
+    if campaign is None:
         return json.dumps(out)
     target = getattr(campaign, "target", None) or getattr(campaign, "ap", None)
     bssid = (getattr(target, "bssid", None) or _bssid or "").lower()
     if bssid:
         out["bssid"] = bssid
-        try:
-            counters, rates = _counters_and_rates(bssid, reader="progress")
-            out["counters"], out["rates"] = counters, rates
-        except Exception:
-            traceback.print_exc()
+        if _array is not None:
+            try:
+                counters, rates = _counters_and_rates(bssid, reader="progress")
+                out["counters"], out["rates"] = counters, rates
+            except Exception:
+                traceback.print_exc()
     try:
         if hasattr(campaign, "status_under_dash"):
             lines = campaign.status_under_dash(_array, time.time()) or []

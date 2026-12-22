@@ -33,8 +33,10 @@ import com.google.android.material.snackbar.Snackbar;
 public class SettingsFragment extends Fragment implements OpxService.Listener {
 
     /** wifi4 scanner preferences the app exposes; the engine reads DFS before it hops. */
-    static final String PREFS = "opx_settings";
-    static final String PREF_DFS = "dfs_channels";
+    public static final String PREFS = "opx_settings";
+    public static final String PREF_DFS = "dfs_channels";
+    /** Use the rooted internal WiFi chip in monitor mode instead of a USB adapter. */
+    public static final String PREF_ROOT = "root_mode";
 
     private TextView prefixValue;
     private TextView archValue;
@@ -44,7 +46,9 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
     private TextView storageValue;
     private TextView logLevelValue;
     private MaterialSwitch dfsSwitch;
+    private MaterialSwitch rootSwitch;
     private boolean bindingDfs;
+    private boolean bindingRoot;
 
     @Nullable
     @Override
@@ -65,6 +69,7 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
         storageValue = view.findViewById(R.id.settings_storage_value);
         logLevelValue = view.findViewById(R.id.settings_log_level_value);
         dfsSwitch = view.findViewById(R.id.settings_dfs_switch);
+        rootSwitch = view.findViewById(R.id.settings_root_switch);
 
         view.findViewById(R.id.settings_restart_row).setOnClickListener(v -> restartEngine());
         view.findViewById(R.id.settings_storage_row).setOnClickListener(v -> repairStorage());
@@ -81,6 +86,14 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
                     .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             prefs.edit().putBoolean(PREF_DFS, checked).apply();
             WifiBridge.get(requireContext()).setDfs(checked);
+        });
+        rootSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (bindingRoot) return;
+            SharedPreferences prefs = requireContext()
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(PREF_ROOT, checked).apply();
+            // Re-list devices so the adapter list shows or drops the internal radio right away.
+            WifiBridge.get(requireContext()).requestDevices();
         });
 
         refresh();
@@ -127,6 +140,11 @@ public class SettingsFragment extends Fragment implements OpxService.Listener {
         bindingDfs = true;
         dfsSwitch.setChecked(dfs);
         bindingDfs = false;
+        boolean root = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PREF_ROOT, false);
+        bindingRoot = true;
+        rootSwitch.setChecked(root);
+        bindingRoot = false;
     }
 
     private String stateText(int state) {
