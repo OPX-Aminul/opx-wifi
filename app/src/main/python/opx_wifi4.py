@@ -436,6 +436,13 @@ def set_supplicant(bridge=None):
     return True
 
 
+def refresh_captures():
+    """Re-scan the captures directory after the native engine saved a credential."""
+    vault, _ = _vault_state()
+    vault.refresh()
+    return True
+
+
 def poll_captures():
     """Let wifi4's AP watcher save the handshakes/PMKIDs its sink completed.
 

@@ -31,6 +31,11 @@ public abstract class Campaign {
 
     protected abstract void run(Events events) throws Exception;
 
+    /** One-line result the engine puts in {@code attack_done}; campaigns may refine it. */
+    public String summary() {
+        return kind() + " finished";
+    }
+
     public final void start(Events events) throws Exception {
         stopped = false;
         run(events);

@@ -15,6 +15,7 @@ import opx.wifi.engine.attacks.DecloakCampaign;
 import opx.wifi.engine.attacks.EvilTwin;
 import opx.wifi.engine.attacks.PmkidCampaign;
 import opx.wifi.engine.attacks.WepCampaign;
+import opx.wifi.engine.attacks.WpsSupplicantCampaign;
 import opx.wifi.engine.capture.Handshake;
 import opx.wifi.engine.capture.Verify;
 import opx.wifi.engine.crack.CpuCracker;
@@ -793,11 +794,22 @@ public final class NativeEngine {
                 return;
         }
 
+        launchCampaign(kind, bssid, starting);
+    }
+
+    /** Run one campaign on the engine worker and report its events and result. */
+    private void launchCampaign(String kind, String bssid, Campaign starting) {
         campaign = starting;
         campaignKind = kind;
         campaignBssid = bssid;
         if (starting instanceof EvilTwin) twin = (EvilTwin) starting;
-        emit(event("attack_started").put("kind", kind).put("bssid", bssid));
+        JSONObject begun = event("attack_started");
+        try {
+            begun.put("kind", kind).put("bssid", bssid);
+        } catch (Exception ignored) {
+            // Two plain strings.
+        }
+        emit(begun);
         Campaign running = starting;
         worker.execute(() -> {
             boolean ok = true;
@@ -817,7 +829,10 @@ public final class NativeEngine {
                     }
                     emitQuietly(entry);
                 });
-                summary = kind + " finished";
+                summary = running.summary();
+                if (running instanceof WpsSupplicantCampaign) {
+                    ok = ((WpsSupplicantCampaign) running).found();
+                }
             } catch (Exception e) {
                 ok = false;
                 summary = e.getMessage();
@@ -826,9 +841,13 @@ public final class NativeEngine {
                 twin = null;
                 JSONObject done = event("attack_done");
                 try {
-                    done.put("ok", ok).put("kind", kind).put("summary", summary);
+                    done.put("ok", ok).put("kind", kind)
+                            .put("summary", summary == null ? "" : summary);
+                    if (running instanceof WpsSupplicantCampaign) {
+                        done.put("keys", ((WpsSupplicantCampaign) running).resultKeys());
+                    }
                 } catch (Exception ignored) {
-                    // Both values are plain types.
+                    // Plain values only.
                 }
                 emitQuietly(done);
             }
@@ -1819,16 +1838,15 @@ public final class NativeEngine {
         }
         if (stopping != null || wifi4Attached) releaseRadio();
 
-        try {
-            PythonChip.ensurePython(context);
-            if (wpsSupplicant == null) wpsSupplicant = new RootSupplicant(context);
-            PythonChip.callIn("opx_wifi4", "set_supplicant", wpsSupplicant);
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-            error("the WPS supplicant could not be set up: " + failed.getMessage());
+        if (campaign != null) {
+            error("an attack is already running");
             return;
         }
-        wifi4Attack("pin", bssid, settings);
+        // The sweep runs in Java: only the static opxwps helper and wpa_supplicant run as root.
+        if (wpsSupplicant == null) wpsSupplicant = new RootSupplicant(context);
+        launchCampaign("pin", bssid, new WpsSupplicantCampaign(
+                context, wpsSupplicant, bssid.toLowerCase(java.util.Locale.US),
+                settings.optString("ssid", "")));
     }
 
     /** Every AP with the attacks the engine can actually run against it. */
