@@ -9,8 +9,8 @@ import java.io.IOException;
 
 /**
  * The rooted internal WiFi radio as the engine's {@link Driver}: the phone's own WiFi chip in
- * monitor mode, driven by {@link RootMonitor}. Frames go straight to the Java engine's sink, so
- * the root radio needs no embedded Python at all.
+ * monitor mode, driven by {@link RootMonitor}. Frames are routed into the wifi4 backend
+ * ({@code opx_rootmon}) so the same campaigns and captures run on it as on a USB adapter.
  */
 public final class RootChip implements Driver {
 
@@ -58,6 +58,7 @@ public final class RootChip implements Driver {
     @Override
     public void open() throws IOException {
         if (up) return;
+        PythonChip.ensurePython(context);
         String iface = RootMonitor.findInterface(context);
         if (iface == null) {
             throw new IOException("no internal WiFi interface found (wlan0)");
@@ -66,24 +67,44 @@ public final class RootChip implements Driver {
         started.start(context, iface, new RootMonitor.Listener() {
             @Override
             public void onFrame(byte[] mpdu, int rssi) {
-                deliver(mpdu, rssi);
+                try {
+                    PythonChip.callIn("opx_rootmon", "on_frame", mpdu, rssi);
+                } catch (Throwable failed) {
+                    AppLog.error("OpxRoot", failed);
+                }
             }
 
             @Override
             public void onDisconnected(String reason) {
                 up = false;
-                Driver.DisconnectListener listener = disconnectListener;
-                if (listener != null) listener.onDisconnect();
+                try {
+                    PythonChip.callIn("opx_rootmon", "on_disconnect");
+                } catch (Throwable ignored) {
+                    // Python may already be gone with the engine.
+                }
             }
         });
         monitor = started;
         macAddress = started.mac();
+        try {
+            PythonChip.callIn("opx_rootmon", "attach", started, iface,
+                    macAddress == null ? "" : macAddress, this);
+        } catch (RuntimeException failed) {
+            try {
+                started.stop();
+            } catch (RuntimeException ignored) {
+                // Already stopped.
+            }
+            monitor = null;
+            throw new IOException("the wifi4 backend could not use the internal radio: "
+                    + failed.getMessage(), failed);
+        }
         up = true;
-        AppLog.info("OpxRoot", "internal radio " + iface + " is driven by the Java engine");
+        AppLog.info("OpxRoot", "wifi4 is driving the internal radio " + iface);
     }
 
-    /** Hand one captured MPDU to the engine's sink. */
-    private void deliver(byte[] mpdu, int rssi) {
+    /** Called from Python (wifi4's fan-out) for every frame the helper captured. */
+    public void onFrame(byte[] mpdu, int rssi) {
         Driver.FrameSink target = sink;
         if (target == null) return;
         try {
@@ -91,6 +112,18 @@ public final class RootChip implements Driver {
         } catch (RuntimeException ignored) {
             // A throwing sink must not stop the radio.
         }
+    }
+
+    /** Called from Python when the helper dies; mirrors PythonChip.onDisconnect. */
+    public void onDisconnect() {
+        up = false;
+        Driver.DisconnectListener listener = disconnectListener;
+        if (listener != null) listener.onDisconnect();
+    }
+
+    /** Called from Python's progress hook; nothing to show yet. */
+    public void onProgress(int percent, String message) {
+        // No progress UI for this radio.
     }
 
     @Override
@@ -139,6 +172,11 @@ public final class RootChip implements Driver {
         up = false;
         RootMonitor current = monitor;
         monitor = null;
+        try {
+            PythonChip.callIn("opx_rootmon", "detach");
+        } catch (Throwable ignored) {
+            // The Python runtime may already be gone.
+        }
         if (current != null) {
             try {
                 if (reenableWifi) current.stop();

@@ -22,6 +22,7 @@ import java.lang.reflect.Method;
 public final class PythonChip implements Driver {
 
     private static final String HOST_MODULE = "opx_driver_host";
+    private static final String BACKEND_MODULE = "opx_wifi4";
 
     private static volatile boolean runtimeStarted;
 
@@ -34,9 +35,6 @@ public final class PythonChip implements Driver {
     private int session;
     private Object module;
     private volatile String macAddress;
-    /** Channels the open card's driver reports; 2.4 GHz until the card is up. */
-    private volatile int[] channels = CHANNELS_2G.clone();
-    private volatile FakeMacSupport fakeMac = FakeMacSupport.UNIMPLEMENTED;
     private volatile Driver.FrameSink sink;
     private volatile Driver.DisconnectListener disconnectListener;
     private volatile boolean up;
@@ -77,6 +75,30 @@ public final class PythonChip implements Driver {
         }
     }
 
+    /** Start the interpreter for the backend commands (idempotent, same runtime as the chip). */
+    public static void ensurePython(Context context) {
+        ensureStarted(context);
+    }
+
+    /**
+     * Call any embedded-Python module function after {@link #ensurePython}. Used by the rooted
+     * internal-radio bridge ({@code opx_rootmon}); reflection keeps the JVM build Android-free.
+     */
+    public static Object callIn(String module, String function, Object... args) {
+        if (!runtimeStarted) throw new IllegalStateException("embedded Python is not started");
+        return call(pythonModule(module), function, args);
+    }
+
+    /** Call {@code opx_wifi4.<function>}; the backend answers in JSON text. */
+    public static String backendText(String function, Object... args) {
+        return text(call(pythonModule(BACKEND_MODULE), function, args));
+    }
+
+    /** Call {@code opx_wifi4.<function>} for a yes/no answer. */
+    public static boolean backendBool(String function, Object... args) {
+        return truth(call(pythonModule(BACKEND_MODULE), function, args));
+    }
+
     /** True when the vendored wifi4 registry claims this id pair. */
     static boolean supports(Context context, int vendorId, int productId) {
         try {
@@ -104,12 +126,12 @@ public final class PythonChip implements Driver {
 
     @Override
     public int[] supportedChannels() {
-        return channels.clone();
+        return CHANNELS_2G.clone();
     }
 
     @Override
     public FakeMacSupport fakeMacSupport() {
-        return fakeMac;
+        return FakeMacSupport.UNIMPLEMENTED;
     }
 
     @Override
@@ -129,7 +151,6 @@ public final class PythonChip implements Driver {
                     handle.vendorId(), handle.productId(), this);
             macAddress = text(mac);
             up = true;
-            readCapabilities();
         } catch (RuntimeException failed) {
             handle.close();
             handle = null;
@@ -191,49 +212,9 @@ public final class PythonChip implements Driver {
         }
     }
 
-    /** Ask the open driver which channels it tunes and how it handles forged MACs. */
-    private void readCapabilities() {
-        try {
-            int[] reported = parseChannels(text(call(module, "channels", session)));
-            if (reported.length > 0) channels = reported;
-        } catch (RuntimeException ignored) {
-            // Keep the 2.4 GHz default: a driver without the query still scans its band.
-        }
-        try {
-            String flag = text(call(module, "fake_mac", session));
-            if (flag != null && !flag.isEmpty()) {
-                try {
-                    fakeMac = FakeMacSupport.valueOf(flag);
-                } catch (IllegalArgumentException ignored) {
-                    fakeMac = FakeMacSupport.UNIMPLEMENTED;
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // UNIMPLEMENTED stays.
-        }
-    }
-
-    private static int[] parseChannels(String reported) {
-        if (reported == null || reported.isEmpty()) return new int[0];
-        String[] parts = reported.split(",");
-        int[] values = new int[parts.length];
-        int count = 0;
-        for (String part : parts) {
-            try {
-                int channel = Integer.parseInt(part.trim());
-                if (channel > 0) values[count++] = channel;
-            } catch (NumberFormatException ignored) {
-                // Skip a malformed entry.
-            }
-        }
-        return java.util.Arrays.copyOf(values, count);
-    }
-
     @Override
     public void close() {
         up = false;
-        channels = CHANNELS_2G.clone();
-        fakeMac = FakeMacSupport.UNIMPLEMENTED;
         if (module != null) {
             try {
                 call(module, "stop", session);

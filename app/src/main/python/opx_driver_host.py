@@ -25,8 +25,9 @@ import traceback
 
 import usb_shim
 
-#: fd -> session dict(driver, device, callback, vid, pid,
+#: fd (or virtual-card key, e.g. "root") -> session dict(driver, device, callback, vid, pid,
 #: entry, family). USB cards are keyed by their usbfs fd; the rooted internal-WiFi card is a
+#: virtual session added by opx_rootmon with device=None.
 _sessions = {}
 _last_key = None
 _loop = None
@@ -128,6 +129,28 @@ def start(fd, vendor, product, callback):
         return getattr(driver, "mac_address", None)
 
 
+def add_virtual_session(key, driver, callback=None, entry=None, family="rootmon"):
+    """Register a card that is not a USB device (the rooted internal-WiFi radio).
+
+    A later :func:`stop` for the key closes the driver like any USB session.
+    """
+    global _last_key
+    with _lock:
+        _sessions[key] = {"driver": driver, "device": None, "callback": callback,
+                          "vid": None, "pid": None, "entry": entry, "family": family}
+        _last_key = key
+    return key
+
+
+def remove_virtual_session(key):
+    """Drop a virtual session without going through USB teardown."""
+    global _last_key
+    with _lock:
+        _sessions.pop(key, None)
+        if _last_key == key:
+            _last_key = next(reversed(_sessions), None) if _sessions else None
+
+
 def sessions():
     """Every open card, oldest first: what wifi4's ``WlanArray`` pools."""
     ordered = sorted(_sessions.items(),
@@ -218,24 +241,6 @@ def acks(session):
         return 0
     driver = target["driver"]
     return int(driver.acks_seen(_mac_bytes(driver)))
-
-
-def channels(session):
-    """The channels the open card's driver can tune to, comma-separated ("" if unknown)."""
-    target = _session(session)
-    if target is None:
-        return ""
-    supported = getattr(target["driver"], "SUPPORTED_CHANNELS", None) or ()
-    return ",".join(str(int(c)) for c in supported)
-
-
-def fake_mac(session):
-    """The driver's FakeMacSupport name (SPOOFABLE/FIXED_MAC/NONE/UNIMPLEMENTED)."""
-    target = _session(session)
-    if target is None:
-        return ""
-    flag = getattr(target["driver"], "FAKE_MAC", None)
-    return "" if flag is None else str(getattr(flag, "name", flag))
 
 
 def stop(session=None):

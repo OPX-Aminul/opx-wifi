@@ -25,9 +25,9 @@ import java.util.concurrent.TimeUnit;
  * 802.11 frames between the helper and the app.
  * <p>
  * The helper speaks a tiny binary protocol over its stdin/stdout pipes (see
- * {@code tools/opxmon/opxmon.c}). Frames arrive on a reader thread; they are handed to the
- * listener ({@link opx.wifi.engine.chips.RootChip}) on a separate dispatcher thread, so a
- * channel change can never deadlock against frame delivery.
+ * {@code tools/opxmon/opxmon.c}). Frames arrive on a reader thread; they are handed to Python
+ * ({@code opx_rootmon.on_frame}) on a separate dispatcher thread, so a channel change issued
+ * from Python can never deadlock against frame delivery.
  */
 public final class RootMonitor {
 

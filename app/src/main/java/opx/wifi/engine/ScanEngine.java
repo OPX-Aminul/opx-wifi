@@ -31,15 +31,24 @@ public final class ScanEngine {
         return book;
     }
 
-    /** Choose the channel plan: the channels the attached card really tunes. */
-    public void setPlan(int[] channels) {
-        plan = channels == null || channels.length == 0 ? CHANNELS_2G : channels.clone();
+    /** Choose the channel plan: 2.4 GHz only, plus 5 GHz, plus DFS when the preference is on. */
+    public void setPlan(boolean include5g, boolean includeDfs) {
+        if (!include5g) {
+            plan = CHANNELS_2G;
+        } else if (!includeDfs) {
+            int[] combined = new int[CHANNELS_2G.length + CHANNELS_5G.length];
+            System.arraycopy(CHANNELS_2G, 0, combined, 0, CHANNELS_2G.length);
+            System.arraycopy(CHANNELS_5G, 0, combined, CHANNELS_2G.length, CHANNELS_5G.length);
+            plan = combined;
+        } else {
+            int[] combined = new int[CHANNELS_2G.length + CHANNELS_5G.length + CHANNELS_DFS.length];
+            System.arraycopy(CHANNELS_2G, 0, combined, 0, CHANNELS_2G.length);
+            System.arraycopy(CHANNELS_5G, 0, combined, CHANNELS_2G.length, CHANNELS_5G.length);
+            System.arraycopy(CHANNELS_DFS, 0, combined,
+                    CHANNELS_2G.length + CHANNELS_5G.length, CHANNELS_DFS.length);
+            plan = combined;
+        }
         cursor = 0;
-    }
-
-    /** The channels the plan hops, after the card's capabilities and the DFS preference. */
-    public int[] plan() {
-        return plan.clone();
     }
 
     public void start() {
