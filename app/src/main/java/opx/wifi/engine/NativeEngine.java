@@ -352,21 +352,34 @@ public final class NativeEngine {
         scan.clear();
         WifiChip adapter = openChip(path);
         AppLog.info("OpxEngine", "adapter up: " + adapter.name() + " " + adapter.mac());
-        scanEngine.setPlan(true, false);
+        scanEngine.setPlan(scanPlan(adapter));
         scanEngine.start();
         emit(event("scan_started").put("adapter", adapter.name()));
         adapter.startReceive(this::onFrame);
 
         WifiChip hopping = adapter;
         Thread hop = new Thread(() -> {
+            int[] channels = scanEngine.plan();
+            java.util.Set<Integer> failed = new java.util.HashSet<>();
             while (scanEngine.isRunning()) {
                 int next = scanEngine.nextChannel();
+                if (failed.contains(next)) {
+                    if (failed.size() >= channels.length) {
+                        scanEngine.stop();
+                        break;
+                    }
+                    continue;
+                }
                 try {
                     hopping.setChannel(next);
                 } catch (Exception e) {
+                    failed.add(next);
                     if (scanEngine.isRunning()) error("channel " + next + ": " + e.getMessage());
-                    scanEngine.stop();
-                    break;
+                    if (failed.size() >= channels.length) {
+                        scanEngine.stop();
+                        break;
+                    }
+                    continue;
                 }
                 try {
                     Thread.sleep(120);
@@ -391,6 +404,39 @@ public final class NativeEngine {
                 stopScan();
             });
         }
+    }
+
+    /**
+     * The channels the card can really tune, in scan-priority order (busy 1/6/11 first). A
+     * 2.4 GHz-only card gets its 2.4 GHz plan instead of a 5 GHz channel it would reject; DFS
+     * channels are hopped only when that preference is on.
+     */
+    private int[] scanPlan(WifiChip adapter) {
+        boolean includeDfs = context.getSharedPreferences("opx_settings", Context.MODE_PRIVATE)
+                .getBoolean("dfs_channels", false);
+        int[] supported = adapter.supportedChannels();
+        if (supported == null || supported.length == 0) supported = Driver.CHANNELS_2G;
+        java.util.Set<Integer> dfs = new java.util.HashSet<>();
+        for (int c : Driver.CHANNELS_DFS) dfs.add(c);
+        java.util.List<Integer> allowed = new java.util.ArrayList<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (int c : supported) {
+            if (c <= 0 || !seen.add(c)) continue;
+            if (!includeDfs && dfs.contains(c)) continue;
+            allowed.add(c);
+        }
+        if (allowed.isEmpty()) {
+            for (int c : supported) if (c > 0) allowed.add(c);
+        }
+        int[] priority = {1, 6, 11};
+        int[] ordered = new int[allowed.size()];
+        int count = 0;
+        for (int c : priority) if (allowed.contains(c)) ordered[count++] = c;
+        for (int c : allowed) {
+            if (c <= 14 && c != 1 && c != 6 && c != 11) ordered[count++] = c;
+        }
+        for (int c : allowed) if (c > 14) ordered[count++] = c;
+        return java.util.Arrays.copyOf(ordered, count);
     }
 
     /** Every frame the radio hears: folded into the scan book and read for a handshake. */

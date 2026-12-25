@@ -220,6 +220,24 @@ def acks(session):
     return int(driver.acks_seen(_mac_bytes(driver)))
 
 
+def channels(session):
+    """The channels the open card's driver can tune to, comma-separated ("" if unknown)."""
+    target = _session(session)
+    if target is None:
+        return ""
+    supported = getattr(target["driver"], "SUPPORTED_CHANNELS", None) or ()
+    return ",".join(str(int(c)) for c in supported)
+
+
+def fake_mac(session):
+    """The driver's FakeMacSupport name (SPOOFABLE/FIXED_MAC/NONE/UNIMPLEMENTED)."""
+    target = _session(session)
+    if target is None:
+        return ""
+    flag = getattr(target["driver"], "FAKE_MAC", None)
+    return "" if flag is None else str(getattr(flag, "name", flag))
+
+
 def stop(session=None):
     """Close one card's session, or every card when ``session`` is omitted."""
     global _last_key

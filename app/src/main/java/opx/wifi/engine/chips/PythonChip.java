@@ -34,6 +34,9 @@ public final class PythonChip implements Driver {
     private int session;
     private Object module;
     private volatile String macAddress;
+    /** Channels the open card's driver reports; 2.4 GHz until the card is up. */
+    private volatile int[] channels = CHANNELS_2G.clone();
+    private volatile FakeMacSupport fakeMac = FakeMacSupport.UNIMPLEMENTED;
     private volatile Driver.FrameSink sink;
     private volatile Driver.DisconnectListener disconnectListener;
     private volatile boolean up;
@@ -101,12 +104,12 @@ public final class PythonChip implements Driver {
 
     @Override
     public int[] supportedChannels() {
-        return CHANNELS_2G.clone();
+        return channels.clone();
     }
 
     @Override
     public FakeMacSupport fakeMacSupport() {
-        return FakeMacSupport.UNIMPLEMENTED;
+        return fakeMac;
     }
 
     @Override
@@ -126,6 +129,7 @@ public final class PythonChip implements Driver {
                     handle.vendorId(), handle.productId(), this);
             macAddress = text(mac);
             up = true;
+            readCapabilities();
         } catch (RuntimeException failed) {
             handle.close();
             handle = null;
@@ -187,9 +191,49 @@ public final class PythonChip implements Driver {
         }
     }
 
+    /** Ask the open driver which channels it tunes and how it handles forged MACs. */
+    private void readCapabilities() {
+        try {
+            int[] reported = parseChannels(text(call(module, "channels", session)));
+            if (reported.length > 0) channels = reported;
+        } catch (RuntimeException ignored) {
+            // Keep the 2.4 GHz default: a driver without the query still scans its band.
+        }
+        try {
+            String flag = text(call(module, "fake_mac", session));
+            if (flag != null && !flag.isEmpty()) {
+                try {
+                    fakeMac = FakeMacSupport.valueOf(flag);
+                } catch (IllegalArgumentException ignored) {
+                    fakeMac = FakeMacSupport.UNIMPLEMENTED;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // UNIMPLEMENTED stays.
+        }
+    }
+
+    private static int[] parseChannels(String reported) {
+        if (reported == null || reported.isEmpty()) return new int[0];
+        String[] parts = reported.split(",");
+        int[] values = new int[parts.length];
+        int count = 0;
+        for (String part : parts) {
+            try {
+                int channel = Integer.parseInt(part.trim());
+                if (channel > 0) values[count++] = channel;
+            } catch (NumberFormatException ignored) {
+                // Skip a malformed entry.
+            }
+        }
+        return java.util.Arrays.copyOf(values, count);
+    }
+
     @Override
     public void close() {
         up = false;
+        channels = CHANNELS_2G.clone();
+        fakeMac = FakeMacSupport.UNIMPLEMENTED;
         if (module != null) {
             try {
                 call(module, "stop", session);
