@@ -22,7 +22,6 @@ import java.lang.reflect.Method;
 public final class PythonChip implements Driver {
 
     private static final String HOST_MODULE = "opx_driver_host";
-    private static final String BACKEND_MODULE = "opx_wifi4";
 
     private static volatile boolean runtimeStarted;
 
@@ -73,30 +72,6 @@ public final class PythonChip implements Driver {
         } catch (ReflectiveOperationException failed) {
             throw new IllegalStateException("embedded Python could not start", failed);
         }
-    }
-
-    /** Start the interpreter for the backend commands (idempotent, same runtime as the chip). */
-    public static void ensurePython(Context context) {
-        ensureStarted(context);
-    }
-
-    /**
-     * Call any embedded-Python module function after {@link #ensurePython}. Reflection keeps the
-     * JVM build Android-free.
-     */
-    public static Object callIn(String module, String function, Object... args) {
-        if (!runtimeStarted) throw new IllegalStateException("embedded Python is not started");
-        return call(pythonModule(module), function, args);
-    }
-
-    /** Call {@code opx_wifi4.<function>}; the backend answers in JSON text. */
-    public static String backendText(String function, Object... args) {
-        return text(call(pythonModule(BACKEND_MODULE), function, args));
-    }
-
-    /** Call {@code opx_wifi4.<function>} for a yes/no answer. */
-    public static boolean backendBool(String function, Object... args) {
-        return truth(call(pythonModule(BACKEND_MODULE), function, args));
     }
 
     /** True when the vendored wifi4 registry claims this id pair. */

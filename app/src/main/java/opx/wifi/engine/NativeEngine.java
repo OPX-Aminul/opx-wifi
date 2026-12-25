@@ -19,14 +19,12 @@ import opx.wifi.engine.attacks.WpsSupplicantCampaign;
 import opx.wifi.engine.capture.Handshake;
 import opx.wifi.engine.capture.Verify;
 import opx.wifi.engine.crack.CpuCracker;
-import opx.wifi.engine.crack.GpuBridge;
 import opx.wifi.engine.crack.WpsPinDb;
 import opx.wifi.engine.crack.WpsPins;
 import opx.wifi.engine.chips.WifiChip;
 import opx.wifi.engine.chips.firmware.FirmwareStore;
 import opx.wifi.engine.chips.ChipRegistry;
 import opx.wifi.engine.chips.Driver;
-import opx.wifi.engine.chips.PythonChip;
 import opx.wifi.engine.chips.RootChip;
 import opx.wifi.engine.dot11.Eapol;
 import opx.wifi.engine.dot11.Mac;
@@ -74,8 +72,6 @@ public final class NativeEngine {
         return thread;
     });
     private volatile boolean cracking;
-    /** The phone-GPU cracker bridge the Python gpu_crack tool calls; built on first crack tools query. */
-    private volatile GpuBridge gpuBridge;
     private final java.util.Set<String> silenced =
             java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     private volatile WifiChip chip;
@@ -93,23 +89,6 @@ public final class NativeEngine {
         return thread;
     });
     private volatile boolean stopped;
-    /** True once wifi4's own array has been attached, so a plain scan stop touches nothing. */
-    private volatile boolean wifi4Attached;
-    // The portal/Evil Twin campaigns run in wifi4 even before a scan attached its array, so
-    // stop_attack must still reach wifi4 after they start.
-    private volatile boolean wifi4AttackRunning;
-    /** Current wifi4 campaign identity, so a status query can answer while its watcher polls. */
-    private volatile String wifi4Kind;
-    private volatile String wifi4Bssid;
-    /** True while wifi4's backend is the one hopping the card for a scan. */
-    private volatile boolean wifi4Scanning;
-    private volatile int wifi4Count;
-    /** Last signal emitted per BSSID, so a poll only pushes rows that actually changed. */
-    private final java.util.Map<String, Integer> wifi4Sent = new java.util.HashMap<>();
-    /** True once wifi4's vault knows where the app keeps its captures. */
-    private volatile boolean wifi4Configured;
-    /** One capture watcher per attached card; it turns wifi4's saves into capture_saved events. */
-    private volatile boolean wifi4VaultWatch;
 
     private NativeEngine(Context context, Listener listener) {
         this.context = context;
@@ -144,21 +123,17 @@ public final class NativeEngine {
     }
 
     /**
-     * Pre-build wifi4's vault and cached capture list in the background once the service is
-     * ready, so the first Vault or Keys screen opens with content instead of waiting for
-     * Chaquopy and the capture index.
+     * Prepare the capture directories in the background once the service is ready, so the
+     * first Vault or Keys screen opens with content without waiting on file creation.
      */
     public static void warmup(Context context) {
         if (context == null) return;
         final Context app = context.getApplicationContext();
         Thread thread = new Thread(() -> {
             try {
-                PythonChip.ensurePython(app);
-                java.io.File directory = new java.io.File(app.getFilesDir(), "captures");
-                if (!directory.isDirectory()) directory.mkdirs();
-                PythonChip.backendBool("set_captures_dir", directory.getAbsolutePath());
-                PythonChip.backendText("captures");
-                AppLog.info("OpxEngine", "wifi4 vault warmed");
+                CaptureIndex.capturesDir(app);
+                Vault.dir(app);
+                AppLog.info("OpxEngine", "capture vault ready");
             } catch (Throwable failed) {
                 // Warmup is only a speed-up; the first request still builds the index itself.
                 AppLog.info("OpxEngine", "warmup skipped: " + failed.getMessage());
@@ -207,11 +182,7 @@ public final class NativeEngine {
                     break;
                 case "deauth_client":
                 case "deauth_all":
-                    if (wifi4Attached) {
-                        // wifi4's deauth campaigns every associated client plus a broadcast burst,
-                        // so its own one-shot path is the closest thing to both buttons.
-                        wifi4Attack("deauth", command.optString("bssid"), null);
-                    } else if ("deauth_all".equals(name)) {
+                    if ("deauth_all".equals(name)) {
                         deauthAll(command.optString("bssid"));
                     } else {
                         deauthClient(command.optString("bssid"), command.optString("client"));
@@ -235,31 +206,25 @@ public final class NativeEngine {
                 case "stop_scan":
                     stopScan();
                     break;
-                // wifi4's own backend (its WlanArray + campaigns, in Python next to the
-                // driver). Additive: nothing above changes, these commands just route work
-                // into the vendored engine instead of the Java one.
+                // The old wifi4-prefixed commands stay as aliases on the Java engine, so an
+                // older screen keeps working while nothing runs in the Python backend.
                 case "wifi4_scan":
-                    wifi4Scan(command.optInt("seconds", 0), command.optInt("interval_ms", 500));
+                    scan(command.optInt("seconds", 0));
                     break;
                 case "wifi4_stop_scan":
-                    wifi4StopScan();
+                    stopScan();
+                    emitQuietly(event("wifi4_scan_stopped").put("stopped", true));
                     break;
                 case "wifi4_targets":
-                    wifi4Targets();
+                    targets();
+                    emitQuietly(event("wifi4_targets").put("count", scan.size()));
                     break;
-                case "wifi4_attack": {
-                    String kind = command.optString("kind");
-                    String bssid = command.optString("bssid");
-                    JSONObject options = command.optJSONObject("options");
-                    if (("wps".equals(kind) || "pin".equals(kind)) && rootSupplicantActive()) {
-                        startRootSupplicantWps(bssid, options);
-                    } else {
-                        wifi4Attack(kind, bssid, options);
-                    }
+                case "wifi4_attack":
+                    attackCommand(command);
                     break;
-                }
                 case "wifi4_stop_attack":
-                    wifi4StopAttack();
+                    stopAttack();
+                    emitQuietly(event("wifi4_attack_stopped").put("stopped", true));
                     break;
                 case "wifi4_status":
                     wifi4Status();
@@ -271,14 +236,14 @@ public final class NativeEngine {
                     importCaptures(command);
                     break;
                 case "interfaces":
-                    wifi4Interfaces();
+                    interfaces();
                     break;
                 case "crack_tools":
                     crackTools();
                     break;
                 case "cpu_crack":
                 case "crack":
-                    if (!wifi4Crack(command)) crack(command);
+                    crack(command);
                     break;
                 case "stop_crack":
                     stopCrack();
@@ -287,26 +252,20 @@ public final class NativeEngine {
                     crackStatus();
                     break;
                 case "attack": {
-                    // Portal and Evil Twin are wifi4 campaigns; the Java engine has no portal,
-                    // so routing them by "attached" silently turned Start AP into an error.
                     String kind = command.optString("kind");
-                    if (("wps".equals(kind) || "pin".equals(kind)) && rootSupplicantActive()) {
+                    if (("wps".equals(kind) || "pin".equals(kind) || "pbc".equals(kind))
+                            && rootSupplicantActive()) {
                         // Rooted phone: WPS goes through wpa_supplicant, so a chip without
                         // monitor mode or packet injection still runs the attack.
                         startRootSupplicantWps(command.optString("bssid"),
                                 command.optJSONObject("options"));
-                    } else if (wifi4Attached
-                            || !rootSupplicantActive() && ("eviltwin".equals(kind)
-                                    || "saenguine".equals(kind))) {
-                        wifi4AttackCommand(command);
                     } else {
                         attack(command);
                     }
                     break;
                 }
                 case "stop_attack":
-                    if (wifi4Attached || wifi4AttackRunning) wifi4StopAttack();
-                    else stopAttack();
+                    stopAttack();
                     break;
                 case "attack_status":
                     attackStatus();
@@ -393,13 +352,6 @@ public final class NativeEngine {
         scan.clear();
         WifiChip adapter = openChip(path);
         AppLog.info("OpxEngine", "adapter up: " + adapter.name() + " " + adapter.mac());
-        // The rooted internal radio is driven by the Java engine itself: no Python backend.
-        if (!(adapter instanceof RootChip) && wifi4ScanStart(seconds, 0.12)) {
-            // wifi4's array now hops the card; frames still reach onFrame() for handshakes.
-            adapter.startReceive(this::onFrame);
-            return;
-        }
-
         scanEngine.setPlan(true, false);
         scanEngine.start();
         emit(event("scan_started").put("adapter", adapter.name()));
@@ -496,13 +448,6 @@ public final class NativeEngine {
         }
         if (lines.isEmpty()) return;
         for (String line : lines) {
-        if (wifi4Attached) {
-            // wifi4's AP watcher owns the vault while it holds the card: it writes the
-            // aggregate .hc22000 file next to the recovered keys, so a second copy here would
-            // only split the same handshake across two directories. The in-memory book above
-            // still feeds the live Verify check.
-            return;
-        }
         try {
             java.io.File saved = Vault.save(context, "capture_" + bssid.replace(':', '-') + ".22000",
                     (line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -546,31 +491,59 @@ public final class NativeEngine {
     }
 
     /**
-     * Search a wordlist or a mask against every capture for one network. Progress and the
-     * result are events; {@code stop_crack} ends the search early.
+     * Search a wordlist against one saved capture (or every in-memory handshake for a BSSID).
+     * Progress and the result are events; {@code stop_crack} ends the search early.
      */
     private void crack(JSONObject command) throws Exception {
         if (cracking) {
             error("a search is already running");
             return;
         }
-        String bssid = command.optString("bssid");
         String captureId = command.optString("capture");
+        String bssid = command.optString("bssid");
+        String tool = command.optString("tool", "cpu_crack");
+        if (!tool.isEmpty() && !"cpu_crack".equals(tool)) {
+            error(tool + " is not available yet");
+            return;
+        }
         java.util.List<Handshake> targets = new java.util.ArrayList<>();
-        for (Handshake handshake : handshakes.list()) {
-            if (!bssid.isEmpty() && !bssid.equalsIgnoreCase(handshake.bssid)) continue;
-            if (handshake.eapolLine() != null || handshake.pmkidLine() != null) targets.add(handshake);
+        if (!captureId.isEmpty()) {
+            for (String line : CaptureIndex.lines(context, captureId)) {
+                Handshake parsed = handshakeFromLine(line);
+                if (parsed != null) targets.add(parsed);
+            }
+        } else {
+            for (Handshake handshake : handshakes.list()) {
+                if (!bssid.isEmpty() && !bssid.equalsIgnoreCase(handshake.bssid)) continue;
+                if (handshake.eapolLine() != null || handshake.pmkidLine() != null) {
+                    targets.add(handshake);
+                }
+            }
         }
         if (targets.isEmpty()) {
             error("no crackable capture for that network");
             return;
         }
 
+        // Candidate source: the wordlists the sheet passes, else the legacy file/mask fields.
+        java.util.List<java.io.File> wordlists = new java.util.ArrayList<>();
+        JSONArray given = command.optJSONArray("wordlists");
+        if (given != null) {
+            for (int i = 0; i < given.length(); i++) {
+                String path = given.optString(i);
+                if (path.isEmpty()) continue;
+                java.io.File list = new java.io.File(path);
+                if (list.isFile()) wordlists.add(list);
+            }
+        }
         String file = command.optString("file");
         String mask = command.optString("mask");
         java.util.Iterator<String> candidates;
         long total;
-        if (!file.isEmpty()) {
+        if (!wordlists.isEmpty()) {
+            candidates = chain(wordlists);
+            total = -1;
+        } else if (!file.isEmpty()) {
             java.io.File list = new java.io.File(file);
             if (!list.isFile()) {
                 error("no such wordlist: " + file);
@@ -578,15 +551,18 @@ public final class NativeEngine {
             }
             candidates = CpuCracker.wordlist(list, command.optString("rules"));
             total = -1;
-        } else {
-            if (mask.isEmpty()) mask = "?d?d?d?d?d?d?d?d";
+        } else if (!mask.isEmpty()) {
             candidates = CpuCracker.expand(mask);
             total = CpuCracker.count(mask);
+        } else {
+            error("no wordlist selected");
+            return;
         }
 
         cracking = true;
         JSONObject started = event("crack_started");
-        started.put("capture", captureId).put("targets", targets.size()).put("total", total);
+        started.put("capture", captureId).put("tool", tool.isEmpty() ? "cpu_crack" : tool)
+                .put("targets", targets.size()).put("total", total);
         emit(started);
 
         java.util.Iterator<String> source = candidates;
@@ -613,7 +589,10 @@ public final class NativeEngine {
                         () -> !cracking);
                 JSONObject done = event("crack_done");
                 JSONArray found = new JSONArray();
-                if (match != null) found.put(match.psk);
+                if (match != null) {
+                    found.put(match.psk);
+                    saveWpaKey(match.handshake.bssid, match.psk);
+                }
                 done.put("capture", captureId);
                 done.put("ok", match != null);
                 done.put("keys", found);
@@ -622,6 +601,9 @@ public final class NativeEngine {
                 done.put("seconds", match == null ? 0 : match.millis / 1000);
                 done.put("message", match == null ? "" : "Cracked! Key: " + match.psk);
                 emitQuietly(done);
+                if (match != null) {
+                    emitQuietly(event("capture_saved").put("bssid", match.handshake.bssid));
+                }
             } catch (Exception e) {
                 error("the search failed: " + e.getMessage());
             } finally {
@@ -718,30 +700,24 @@ public final class NativeEngine {
         emitQuietly(reply);
     }
 
-    /** Check a candidate passphrase against the handshakes captured for this network. */
+    /** Check a candidate passphrase against the captured handshakes for this network. */
     private void verifyPsk(String bssid, String psk) {
         boolean ok = false;
         boolean any = false;
-        if (wifi4Attached) {
-            // wifi4's vault is where its handshakes live; its own verdict also saves a match.
-            try {
-                wifi4Configure();
-                JSONObject reply = new JSONObject(PythonChip.backendText("verify_psk", bssid, psk));
-                ok = reply.optBoolean("ok");
-                any = reply.optBoolean("have_handshake");
-            } catch (Exception failed) {
-                AppLog.error("OpxEngine", failed);
-            }
-        } else {
-            for (Handshake handshake : handshakes.list()) {
-                if (bssid != null && !bssid.isEmpty() && !bssid.equals(handshake.bssid)) continue;
-                any = true;
-                if (Verify.psk(handshake, psk)) {
-                    ok = true;
-                    break;
-                }
+        String matched = null;
+        String wanted = bssid == null ? "" : bssid.toLowerCase(java.util.Locale.US);
+        java.util.List<Handshake> targets = new java.util.ArrayList<>(handshakes.list());
+        targets.addAll(savedHandshakes(bssid));
+        for (Handshake handshake : targets) {
+            if (!wanted.isEmpty() && !wanted.equalsIgnoreCase(handshake.bssid)) continue;
+            any = true;
+            if (Verify.psk(handshake, psk)) {
+                ok = true;
+                matched = handshake.bssid;
+                break;
             }
         }
+        if (ok) saveWpaKey(matched, psk);
         JSONObject reply = event("psk_verified");
         try {
             reply.put("ok", ok).put("have_handshake", any);
@@ -754,20 +730,15 @@ public final class NativeEngine {
     /** The vault check a password typed on the portal is run against. */
     private opx.wifi.engine.portal.UserspaceAp.Verifier portalVerifier(String bssid) {
         return password -> {
-            if (wifi4Attached) {
-                try {
-                    wifi4Configure();
-                    JSONObject reply = new JSONObject(PythonChip.backendText("verify_psk", bssid, password));
-                    return reply.optBoolean("ok");
-                } catch (Throwable failed) {
-                    AppLog.error("OpxEngine", failed);
+            String wanted = bssid == null ? "" : bssid.toLowerCase(java.util.Locale.US);
+            java.util.List<Handshake> targets = new java.util.ArrayList<>(handshakes.list());
+            targets.addAll(savedHandshakes(bssid));
+            for (Handshake handshake : targets) {
+                if (!wanted.isEmpty() && !wanted.equalsIgnoreCase(handshake.bssid)) continue;
+                if (Verify.psk(handshake, password)) {
+                    saveWpaKey(handshake.bssid, password);
+                    return true;
                 }
-            }
-            for (Handshake handshake : handshakes.list()) {
-                if (bssid != null && !bssid.isEmpty() && !bssid.equalsIgnoreCase(handshake.bssid)) {
-                    continue;
-                }
-                if (Verify.psk(handshake, password)) return true;
             }
             return false;
         };
@@ -795,6 +766,23 @@ public final class NativeEngine {
         if (target != null && target.channel > 0) adapter.setChannel(target.channel);
 
         JSONObject options = command.optJSONObject("options");
+        if (options != null && ("eviltwin".equals(kind) || "captive".equals(kind)
+                || "portal".equals(kind))) {
+            // The sheet's Evil Twin keys: twin_channel and twin_bssid are the old modal names.
+            try {
+                JSONObject copy = new JSONObject(options.toString());
+                if (!copy.has("channel") && copy.has("twin_channel")) {
+                    copy.put("channel", copy.optInt("twin_channel"));
+                }
+                if (!copy.has("rounds") && copy.has("punt_once")) {
+                    copy.put("rounds", copy.optBoolean("punt_once") ? 20 : 600);
+                }
+                options = copy;
+                if ("eviltwin".equals(kind) && options.optBoolean("portal")) kind = "portal";
+            } catch (Exception ignored) {
+                // Unreadable options keep their defaults.
+            }
+        }
         Campaign starting;
         switch (kind) {
             case "deauth":
@@ -900,29 +888,6 @@ public final class NativeEngine {
             boolean running = campaign != null;
             String kind = campaignKind;
             String bssid = campaignBssid;
-            if (!running) {
-                // Most campaigns run in wifi4's Python backend, whose status is the
-                // authority here: the Java campaign field alone reported "not running"
-                // for every wifi4 attack, so a screen reopened mid-attack never learned
-                // to show its monitor again.
-                try {
-                    String json = PythonChip.backendText("attack_status");
-                    JSONObject backend = new JSONObject(
-                            json == null || json.isEmpty() ? "{}" : json);
-                    if (backend.optBoolean("running")) {
-                        running = true;
-                        kind = backend.optString("kind", wifi4Kind);
-                        bssid = backend.optString("bssid", wifi4Bssid);
-                    }
-                } catch (Exception ignored) {
-                    // No Python backend (yet): fall back to the tracked wifi4 flag below.
-                }
-            }
-            if (!running && wifi4AttackRunning) {
-                running = true;
-                kind = wifi4Kind;
-                bssid = wifi4Bssid;
-            }
             status.put("running", running);
             status.put("kind", kind == null ? JSONObject.NULL : kind);
             status.put("bssid", bssid == null ? JSONObject.NULL : bssid);
@@ -937,13 +902,11 @@ public final class NativeEngine {
         emitQuietly(status);
     }
 
-    // -- wifi4's backend ----------------------------------------------------------------
+    // -- adapter pool, targets, captures and cracking ------------------------------------
 
     /**
-     * Bring up every attached adapter wifi4's registry claims, one at a time, so its
-     * {@code WlanArray} can pool them. Evil Twin hosts the twin on one card and punts from the
-     * other when the twin sits off the target's channel; a plain scan is happy with one.
-     * A card that refuses to open is skipped: the pool keeps whatever came up.
+     * Bring up every attached adapter the chip registry claims, one at a time, so a hub's cards
+     * can be pooled. A card that refuses to open is skipped: the pool keeps whatever came up.
      */
     private void openAllChips() {
         UsbManager manager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
@@ -975,622 +938,322 @@ public final class NativeEngine {
         emitQuietly(statusEvent());
     }
 
-    /**
-     * Start wifi4's own provider: its {@code WlanArray} hops the card it shares with the
-     * driver, so the AP table is built by wifi4's sink, not by this class.
-     */
-    private void wifi4Scan(int seconds, int intervalMs) throws Exception {
-        if (firstSupportedDevice() == null) {
-            error(rootModeEnabled()
-                    ? "no adapter is attached, and root mode has no internal WiFi access"
-                    : "no supported adapter is attached");
-            return;
-        }
-        openAllChips();
-        if (!wifi4ScanStart(seconds, Math.max(50, intervalMs) / 1000.0)) {
-            error("wifi4's backend did not start the scan");
-        }
-    }
-
-    /**
-     * Hand the radio to wifi4's array. Returns false when the backend cannot start, leaving
-     * everything untouched so the caller can fall back to the Java scan.
-     */
-    private boolean wifi4ScanStart(int seconds, double interval) {
-        // A hub's other adapters join wifi4's pool here, before the array is built.
-        openAllChips();
-        try {
-            wifi4Configure();
-            if (!PythonChip.backendBool("start_scan", null, interval)) return false;
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-            return false;
-        }
-        wifi4Attached = true;
-        wifi4Scanning = true;
-        startWifi4VaultWatch();
-        wifi4Count = 0;
-        synchronized (wifi4Sent) {
-            wifi4Sent.clear();
-        }
-        JSONObject begun = event("scan_started");
-        try {
-            begun.put("adapter", "wifi4").put("backend", "wifi4");
-        } catch (Exception ignored) {
-            // Plain types.
-        }
-        emit(begun);
-        Thread poll = new Thread(() -> {
-            long deadline = seconds > 0
-                    ? System.currentTimeMillis() + seconds * 1000L : Long.MAX_VALUE;
-            while (wifi4Scanning && System.currentTimeMillis() < deadline) {
-                wifi4Count = wifi4Refresh();
-                try {
-                    // wifi4's sink updates per frame; poll fast enough that the list behaves live.
-                    Thread.sleep(250);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-            if (wifi4Scanning) {
-                wifi4Count = wifi4Refresh();
-                stopScan();
-            }
-        }, "opx-wifi4-scan");
-        poll.setDaemon(true);
-        poll.start();
-        return true;
-    }
-
-    private void wifi4StopScan() {
-        boolean stopped = false;
-        try {
-            stopped = PythonChip.backendBool("stop_scan");
-        } catch (RuntimeException failed) {
-            AppLog.error("OpxEngine", failed);
-        }
-        JSONObject reply = event("wifi4_scan_stopped");
-        try {
-            reply.put("stopped", stopped);
-        } catch (Exception ignored) {
-            // A plain boolean.
-        }
-        emitQuietly(reply);
-    }
-
-    /**
-     * Every AP wifi4's sink has seen: each one becomes the app's {@code network} row, so the same
-     * list that the built-in path fills is filled from wifi4's own state.
-     */
-    private void wifi4Targets() {
-        wifi4Refresh();
-    }
-
-    /** Emit wifi4's AP table as network rows; returns how many rows it holds. */
-    private int wifi4Refresh() {
-        return wifi4Refresh(false);
-    }
-
-    /**
-     * Emit wifi4's rows. Without {@code force} only a new AP or a signal that moved by 3 dBm
-     * goes out, so a 250 ms poll fills the list as frames arrive without re-sending everything.
-     */
-    private int wifi4Refresh(boolean force) {
-        wifi4Configure();
-        String json = PythonChip.backendText("targets");
-        JSONArray rows;
-        try {
-            rows = new JSONArray(json == null || json.isEmpty() ? "[]" : json);
-        } catch (Exception broken) {
-            error("wifi4 targets: " + broken.getMessage());
-            return 0;
-        }
-        JSONArray out = new JSONArray();
-        synchronized (wifi4Sent) {
-            for (int i = 0; i < rows.length(); i++) {
-                JSONObject row = rows.optJSONObject(i);
-                if (row == null) continue;
-                try {
-                    JSONObject network = new JSONObject(row.toString());
-                    network.put("event", "network");
-                    network.put("vendor", row.optString("vendor", ""));
-                    network.put("security", bucketFor(row.optString("privacy")));
-                    out.put(network);
-                    String bssid = row.optString("bssid").toLowerCase(java.util.Locale.US);
-                    int signal = row.optInt("signal", -100);
-                    Integer before = wifi4Sent.get(bssid);
-                    if (force || before == null || Math.abs(before - signal) >= 3) {
-                        wifi4Sent.put(bssid, signal);
-                        emitQuietly(network);
-                    }
-                } catch (Exception ignored) {
-                    // One malformed row must not hide the rest.
-                }
-            }
-        }
-        JSONObject reply = event("wifi4_targets");
-        try {
-            reply.put("targets", out).put("count", out.length());
-        } catch (Exception ignored) {
-            // A plain array and a number.
-        }
-        emitQuietly(reply);
-        return out.length();
-    }
-
-    /** Run one of wifi4's campaigns ({@code deauth}, {@code pmkid}, {@code pin}, …). */
-    private void wifi4Attack(String kind, String bssid, JSONObject options) {
-        wifi4Configure();
-        startWifi4VaultWatch();
-        boolean running = PythonChip.backendBool("attack", kind,
-                bssid == null || bssid.isEmpty() ? null : bssid,
-                options == null ? "" : options.toString());
-        wifi4AttackRunning = running;
-        if (running) {
-            wifi4Kind = kind;
-            wifi4Bssid = bssid;
-            JSONObject started = event("attack_started");
+    /** The cards the AP sheet's selects offer, with the fields it reads off each member. */
+    private JSONArray interfaceInfo() {
+        JSONArray rows = new JSONArray();
+        int index = 0;
+        for (WifiChip card : cards.values()) {
+            JSONObject row = new JSONObject();
+            String name = "wlan" + index++;
             try {
-                started.put("kind", kind).put("bssid", bssid);
+                Driver.FakeMacSupport fake = card instanceof Driver
+                        ? ((Driver) card).fakeMacSupport() : Driver.FakeMacSupport.UNIMPLEMENTED;
+                boolean spoofable = fake == Driver.FakeMacSupport.SPOOFABLE;
+                boolean host = spoofable || fake == Driver.FakeMacSupport.FIXED_MAC;
+                String mac = card.mac() == null ? "" : card.mac().toLowerCase(java.util.Locale.US);
+                JSONArray channels = new JSONArray();
+                for (int channel : card.supportedChannels()) channels.put(channel);
+                row.put("name", name)
+                        .put("label", card.name() == null ? name : card.name())
+                        .put("host", host).put("spoofable", spoofable)
+                        .put("mac", mac).put("channels", channels);
             } catch (Exception ignored) {
-                // Two plain strings.
+                // A partially described card is still usable by name.
             }
-            emitQuietly(started);
-            watchWifi4Campaign(kind, bssid);
-        } else {
-            // The monitor would otherwise spin forever on a campaign that never took the radio.
-            // wifi4's own last error names the reason; without one, another campaign is likely.
-            String detail = "another wifi4 campaign still holds the radio";
-            try {
-                JSONObject status = new JSONObject(PythonChip.backendText("attack_status"));
-                String reason = status.optString("error", "");
-                if (reason.isEmpty()) reason = status.optString("reason", "");
-                if (!reason.isEmpty()) detail = reason;
-            } catch (Exception ignored) {
-                // Keep the generic reason when the backend cannot answer.
-            }
-            JSONObject done = event("attack_done");
-            try {
-                done.put("ok", false).put("kind", kind)
-                        .put("summary", kind + " could not start")
-                        .put("detail", detail);
-            } catch (Exception ignored) {
-                // Plain values only.
-            }
-            emitQuietly(done);
+            rows.put(row);
         }
-        JSONObject reply = event("wifi4_attack");
-        try {
-            reply.put("running", running).put("kind", kind)
-                    .put("bssid", bssid == null || bssid.isEmpty() ? JSONObject.NULL : bssid);
-        } catch (Exception ignored) {
-            // Plain types.
-        }
-        emitQuietly(reply);
+        return rows;
     }
 
-    /**
-     * The app's monitor closes on {@code attack_done}, which only the Java campaigns emit: poll
-     * wifi4's campaign status until it reports not running and close the monitor with it.
-     */
-    private void watchWifi4Campaign(String kind, String target) {
-        Thread watcher = new Thread(() -> {
-            PythonChip.ensurePython(context);
-            java.util.Map<String, Integer> before = new java.util.HashMap<>();
-            long startedAt = System.currentTimeMillis();
-            // wifi4's dashboard classes: the three rate lines the meter draws, plus EAPOL and
-            // the WEP IV counter (the same two rows wifi4 swaps by encryption family).
-            String[] keys = {"data", "inject", "deauth", "eapol", "wep_iv"};
-            int logSeen = 0;
-            // No cap: wifi4's own campaign decides when it is done (a WPS sweep can legitimately
-            // run for hours), and the watcher lives only as long as the engine.
-            while (!stopped) {
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException stopped) {
-                    return;
-                }
-                try {
-                    String json = PythonChip.backendText("attack_status");
-                    JSONObject status = new JSONObject(json == null || json.isEmpty()
-                            ? "{}" : json);
-                    boolean running = status.optBoolean("running");
-                    if (status.optBoolean("saved")) {
-                        // A WEP key or WPS credential the campaign recovered just reached the
-                        // vault; the screens refresh their capture/credential lists from this.
-                        JSONObject savedEvent = event("capture_saved");
-                        try {
-                            savedEvent.put("bssid", target == null ? "" : target).put("kind", kind);
-                        } catch (Exception ignored) {
-                            // Two plain strings.
-                        }
-                        emitQuietly(savedEvent);
-                    }
-                    JSONObject snapshot = new JSONObject(PythonChip.backendText("progress"));
-                    JSONObject counters = snapshot.optJSONObject("counters");
-                    // The backend now hands over wifi4's own per-second rates (it diffs the
-                    // cumulative counters exactly like the dashboard does). The delta below stays
-                    // as the fallback for a sample that has no rate yet.
-                    JSONObject sampled = snapshot.optJSONObject("rates");
-                    JSONObject rates = new JSONObject();
-                    JSONArray metrics = new JSONArray();
-                    long seconds = Math.max(1, (System.currentTimeMillis() - startedAt) / 1000);
-                    metrics.put(metric("elapsed", "ELAPSED", seconds + "s"));
-                    for (String key : keys) {
-                        int now = counters == null ? 0 : counters.optInt(key);
-                        Integer was = before.put(key, now);
-                        int delta = was == null ? 0 : Math.max(0, now - was);
-                        long rate = sampled != null && sampled.has(key)
-                                ? Math.max(0, Math.round(sampled.optDouble(key, 0d))) : delta;
-                        rates.put(key, rate);
-                        // The chips above the meter carry the same number its row draws, so the
-                        // top of the screen says which class is running and how fast.
-                        metrics.put(metric(key, rateLabel(key), rate + "/s"));
-                    }
-                    // wifi4's campaigns log instead of emitting events: forward the new lines so
-                    // the monitor's Terminal tab shows what the backend is doing.
-                    JSONArray logLines = snapshot.optJSONArray("log");
-                    if (logLines != null) {
-                        if (logLines.length() < logSeen) logSeen = 0;
-                        for (int j = logSeen; j < logLines.length(); j++) {
-                            String line = logLines.optString(j);
-                            if (line.isEmpty()) continue;
-                            emitQuietly(event("attack_log").put("line", line));
-                        }
-                        logSeen = logLines.length();
-                    }
-                    // The monitor reads rates/metrics from its nested ``progress`` object.
-                    JSONObject progress = new JSONObject();
-                    progress.put("rates", rates).put("metrics", metrics);
-                    JSONObject entry = event("attack_progress");
-                    entry.put("kind", kind).put("progress", progress)
-                            .put("bssid", target == null ? "" : target);
-                    JSONArray lines = snapshot.optJSONArray("lines");
-                    if (lines != null) entry.put("lines", lines);
-                    emitQuietly(entry);
-                    if (!running) {
-                        // wifi4's own reason wins: a sweep that ran out of candidates or an AP
-                        // that stayed locked is a failure, not a quiet success.
-                        String error = status.optString("error", "");
-                        String reason = status.optString("reason", "");
-                        String problem = !error.isEmpty() ? error : reason;
-                        JSONObject done = event("attack_done");
-                        done.put("ok", problem.isEmpty()).put("kind", kind)
-                                .put("summary", problem.isEmpty() ? kind + " finished" : problem);
-                        JSONArray foundKeys = status.optJSONArray("keys");
-                        if (foundKeys != null) done.put("keys", foundKeys);
-                        emitQuietly(done);
-                        wifi4AttackRunning = false;
-                        wifi4Kind = null;
-                        wifi4Bssid = null;
-                        return;
-                    }
-                } catch (Exception broken) {
-                    AppLog.error("OpxEngine", broken);
-                    return;
-                }
-            }
-        }, "wifi4-attack-watch");
-        watcher.setDaemon(true);
-        watcher.start();
+    private static JSONArray interfaceNames(JSONArray pooled) {
+        JSONArray names = new JSONArray();
+        for (int i = 0; i < pooled.length(); i++) {
+            JSONObject info = pooled.optJSONObject(i);
+            String name = info == null ? pooled.optString(i, "") : info.optString("name", "");
+            if (!name.isEmpty()) names.put(name);
+        }
+        return names;
     }
 
-    private static JSONObject metric(String key, String label, String value) {
-        JSONObject row = new JSONObject();
+    /** The cards the sheet's selects offer: the wifi4_interfaces reply. */
+    private void interfaces() {
+        JSONArray pooled = interfaceInfo();
+        JSONObject reply = event("wifi4_interfaces");
         try {
-            row.put("key", key).put("label", label).put("value", value);
-        } catch (Exception ignored) {
-            // Three plain strings.
-        }
-        return row;
-    }
-
-    private String rateLabel(String key) {
-        switch (key) {
-            case "inject":
-                return context.getString(opx.wifi.R.string.wifi_rate_inject);
-            case "data":
-                return context.getString(opx.wifi.R.string.wifi_rate_data);
-            case "deauth":
-                return context.getString(opx.wifi.R.string.wifi_rate_deauth);
-            case "eapol":
-                return context.getString(opx.wifi.R.string.wifi_rate_eapol);
-            case "wep_iv":
-                return context.getString(opx.wifi.R.string.wifi_rate_wep_iv);
-            default:
-                return context.getString(opx.wifi.R.string.wifi_rate_beacon);
-        }
-    }
-
-    private void wifi4StopAttack() {
-        wifi4AttackRunning = false;
-        wifi4Kind = null;
-        wifi4Bssid = null;
-        boolean stopped = false;
-        try {
-            stopped = PythonChip.backendBool("stop_attack");
-        } catch (RuntimeException failed) {
-            AppLog.error("OpxEngine", failed);
-        }
-        JSONObject reply = event("wifi4_attack_stopped");
-        try {
-            reply.put("stopped", stopped);
-        } catch (Exception ignored) {
-            // A plain boolean.
-        }
-        emitQuietly(reply);
-    }
-
-    private void wifi4Status() {
-        PythonChip.ensurePython(context);
-        JSONObject reply = event("wifi4_status");
-        try {
-            String json = PythonChip.backendText("attack_status");
-            JSONObject status = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
-            reply.put("running", status.optBoolean("running"));
-            reply.put("kind", status.isNull("kind") ? JSONObject.NULL : status.opt("kind"));
-            reply.put("bssid", status.isNull("bssid") ? JSONObject.NULL : status.opt("bssid"));
-            reply.put("available", PythonChip.backendBool("available"));
-        } catch (Exception failed) {
-            try {
-                reply.put("available", false).put("detail", String.valueOf(failed.getMessage()));
-            } catch (Exception ignored) {
-                // Reported without detail.
-            }
-        }
-        emitQuietly(reply);
-    }
-
-    // -- wifi4's vault: captures, credentials and cracking ---------------------------------
-
-    /**
-     * wifi4's ``Config.captures_dir`` is relative in its desktop build, which is not a writable
-     * place on Android; every save it attempted there failed. The app hands it an absolute
-     * directory in its own files tree once per attached session.
-     */
-    private void wifi4Configure() {
-        if (wifi4Configured) return;
-        PythonChip.ensurePython(context);
-        java.io.File directory = new java.io.File(context.getFilesDir(), "captures");
-        if (!directory.isDirectory() && !directory.mkdirs()) {
-            AppLog.info("OpxEngine", "cannot create the captures directory: " + directory);
-        }
-        if (PythonChip.backendBool("set_captures_dir", directory.getAbsolutePath())) {
-            wifi4Configured = true;
-        }
-    }
-
-    /** The saved captures and the keys wifi4 recovered, straight from its vault index. */
-    private void captures() {
-        try {
-            wifi4Configure();
-            JSONObject reply = new JSONObject(PythonChip.backendText("captures"));
-            reply.put("event", "captures");
-            emitQuietly(reply);
-            return;
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-        }
-        JSONObject reply = event("captures");
-        try {
-            JSONArray files = Vault.toJson(context);
-            long bytes = 0;
-            for (int i = 0; i < files.length(); i++) {
-                JSONObject file = files.optJSONObject(i);
-                if (file != null) bytes += file.optLong("size");
-            }
-            reply.put("captures", new JSONArray()).put("credentials", new JSONArray())
-                    .put("count", 0).put("cracked", 0).put("bytes", bytes)
-                    .put("directory", Vault.dir(context).getAbsolutePath());
+            reply.put("interfaces", interfaceNames(pooled)).put("interface_info", pooled);
         } catch (Exception ignored) {
             // Plain values only.
         }
         emitQuietly(reply);
     }
 
-    /** Import capture files through wifi4's own CaptureImport, then refresh the vault list. */
-    private void importCaptures(JSONObject command) {
-        JSONArray paths = command.optJSONArray("paths");
-        JSONObject reply = event("captures_imported");
-        try {
-            wifi4Configure();
-            String summary = PythonChip.backendText("import_captures",
-                    paths == null ? "[]" : paths.toString());
-            JSONObject result = new JSONObject(summary == null || summary.isEmpty() ? "{}" : summary);
-            result.put("event", "captures_imported");
-            emitQuietly(result);
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-            try {
-                String message = failed.getMessage();
-                reply.put("error", message == null || message.isEmpty()
-                        ? context.getString(opx.wifi.R.string.hs_import_failed) : message);
-            } catch (Exception ignored) {
-                // A plain string only.
-            }
-            emitQuietly(reply);
+    /** The UI's attack command and wifi4_attack, both run on the Java engine's campaigns. */
+    private void attackCommand(JSONObject command) throws Exception {
+        String kind = command.optString("kind");
+        String bssid = command.optString("bssid");
+        if (("wps".equals(kind) || "pin".equals(kind) || "pbc".equals(kind))
+                && rootSupplicantActive()) {
+            startRootSupplicantWps(bssid, command.optJSONObject("options"));
+            return;
         }
-        captures();
+        attack(command);
     }
 
-    /**
-     * Build the GPU cracker bridge once and hand it to the Python backend: its availability
-     * and the reason it is unavailable both come from the real GLES 3 device check.
-     */
-    private void registerGpuBridge() {
-        GpuBridge bridge = gpuBridge;
-        if (bridge == null) {
-            synchronized (this) {
-                if (gpuBridge == null) gpuBridge = new GpuBridge(context);
-                bridge = gpuBridge;
+    /** Status for the wifi4_status command, answered from the Java campaign. */
+    private void wifi4Status() {
+        JSONObject reply = event("wifi4_status");
+        try {
+            reply.put("running", campaign != null)
+                    .put("kind", campaignKind == null ? JSONObject.NULL : campaignKind)
+                    .put("bssid", campaignBssid == null ? JSONObject.NULL : campaignBssid)
+                    .put("available", true);
+        } catch (Exception ignored) {
+            // Plain values only.
+        }
+        emitQuietly(reply);
+    }
+
+    /** The saved captures and the keys recovered so far, read from the app's own files. */
+    private void captures() {
+        JSONObject reply;
+        try {
+            reply = CaptureIndex.payload(context, CaptureIndex.ssids(scan));
+        } catch (Exception failed) {
+            AppLog.error("OpxEngine", failed);
+            reply = new JSONObject();
+        }
+        try {
+            reply.put("event", "captures");
+        } catch (Exception ignored) {
+            // One plain string.
+        }
+        emitQuietly(reply);
+    }
+
+    /** Import hash-line capture files into the vault, skipping lines already saved. */
+    private void importCaptures(JSONObject command) {
+        JSONArray paths = command.optJSONArray("paths");
+        JSONObject result = event("captures_imported");
+        int files = 0;
+        int handshakes = 0;
+        int pmkids = 0;
+        int duplicates = 0;
+        int aps = 0;
+        JSONArray problems = new JSONArray();
+        java.util.Set<String> known = CaptureIndex.allLines(context);
+        java.util.Map<String, java.util.List<String>> grouped = new java.util.LinkedHashMap<>();
+        if (paths != null) {
+            for (int i = 0; i < paths.length(); i++) {
+                String path = paths.optString(i);
+                java.io.File file = new java.io.File(path);
+                if (!file.isFile()) {
+                    problems.put(file.getName() + ": file not found");
+                    continue;
+                }
+                files++;
+                String text;
+                try {
+                    text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+                            java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception failed) {
+                    problems.put(file.getName() + ": cannot read the file");
+                    continue;
+                }
+                java.util.List<String> lines = CaptureIndex.hashLines(text);
+                if (lines.isEmpty()) {
+                    problems.put(file.getName() + ": no hash lines found");
+                    continue;
+                }
+                for (String line : lines) {
+                    if (!known.add(line)) {
+                        duplicates++;
+                        continue;
+                    }
+                    String bssid = CaptureIndex.hashBssid(line);
+                    if (bssid.isEmpty()) continue;
+                    if (line.startsWith("WPA*01") || line.startsWith("WPA*03")) pmkids++;
+                    else handshakes++;
+                    grouped.computeIfAbsent(bssid, key -> new java.util.ArrayList<>()).add(line);
+                }
             }
         }
-        boolean ready = bridge.prepare();
-        try {
-            PythonChip.backendText("set_gpu_bridge", bridge, ready, ready ? "" : bridge.reason());
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
+        for (java.util.Map.Entry<String, java.util.List<String>> entry : grouped.entrySet()) {
+            StringBuilder body = new StringBuilder();
+            for (String line : entry.getValue()) body.append(line).append('\n');
+            try {
+                Vault.save(context, "capture_" + entry.getKey().replace(':', '-') + ".22000",
+                        body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                aps++;
+            } catch (Exception failed) {
+                problems.put(entry.getKey() + ": cannot write the capture");
+            }
         }
+        try {
+            result.put("files", files).put("handshakes", handshakes).put("pmkids", pmkids)
+                    .put("keys", 0).put("duplicates", duplicates).put("aps", aps)
+                    .put("nicknames", 0).put("problems", problems);
+        } catch (Exception ignored) {
+            // Plain values only.
+        }
+        emitQuietly(result);
+        captures();
     }
 
     /** Which cracking tools this build can start, and the password sources behind them. */
     private void crackTools() {
-        try {
-            wifi4Configure();
-            registerGpuBridge();
-            JSONObject reply = new JSONObject(PythonChip.backendText("crack_tools"));
-            reply.put("event", "crack_tools").put("available", !cracking);
-            emitQuietly(reply);
-            return;
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-        }
         JSONObject reply = event("crack_tools");
         try {
+            JSONObject defaults = new JSONObject().put("available", false).put("count", 0);
             JSONObject cpu = new JSONObject();
-            cpu.put("tool", "cpu_crack")
+            cpu.put("tool", "cpu_crack").put("label", "CPU Crack")
                     .put("description", "Built-in CPU cracker (WPA/WPA2/PMKID)")
-                    .put("available", true);
-            JSONObject hashcat = new JSONObject();
-            hashcat.put("tool", "hashcat").put("description", "Hashcat -m 22000")
-                    .put("available", false)
-                    .put("reason", "hashcat is not installed for this build");
-            reply.put("tools", new JSONArray().put(cpu).put(hashcat)).put("rules", false);
+                    .put("available", true).put("default_passwords", defaults);
+            reply.put("tools", new JSONArray().put(cpu)).put("rules", false)
+                    .put("available", !cracking);
         } catch (Exception ignored) {
             // Plain values only.
         }
         emitQuietly(reply);
     }
 
-    /**
-     * Queue one of wifi4's cracking jobs for a saved capture. False when the backend is not
-     * importable, so the caller can fall back to the Java cracker.
-     */
-    private boolean wifi4Crack(JSONObject command) {
-        String capture = command.optString("capture");
-        if (capture.isEmpty()) return false;
-        boolean started;
-        String requestedTool = command.optString("tool", "cpu_crack");
-        try {
-            wifi4Configure();
-            if ("gpu_crack".equals(requestedTool)) registerGpuBridge();
-            JSONArray wordlists = command.optJSONArray("wordlists");
-            started = PythonChip.backendBool("crack_start", capture,
-                    requestedTool,
-                    wordlists == null ? "[]" : wordlists.toString(),
-                    command.optBoolean("default_passwords", true),
-                    command.optBoolean("ssid_passwords", true),
-                    command.optBoolean("probed_ssids", false),
-                    command.optString("gpu_mode", "medium"));
-        } catch (Throwable failed) {
-            // An SAE Commit that cannot be cracked (or failed its weak-PRNG check) is a real
-            // answer, not a missing backend: report why instead of falling back to Java.
-            if ("sae_cpu_crack".equals(requestedTool)) {
-                AppLog.error("OpxEngine", failed);
-                JSONObject done = event("crack_done");
-                String message = failed.getMessage() == null || failed.getMessage().isEmpty()
-                        ? context.getString(opx.wifi.R.string.hc_sae_uncrackable)
-                        : failed.getMessage();
+    /** A hash line as a handshake the Java cracker can verify. */
+    private static Handshake handshakeFromLine(String line) {
+        if (line == null || !line.startsWith("WPA*")) return null;
+        String[] parts = line.trim().split("\\*", -1);
+        if (parts.length < 9) return null;
+        String type = parts[1];
+        String bssid = CaptureIndex.compactMac(parts[3].toLowerCase(java.util.Locale.US));
+        String station = CaptureIndex.compactMac(parts[4].toLowerCase(java.util.Locale.US));
+        if (bssid.isEmpty() || station.isEmpty()) return null;
+        byte[] ssidBytes = CaptureIndex.hexBytes(parts[5]);
+        String ssid = ssidBytes == null ? "" : new String(ssidBytes,
+                java.nio.charset.StandardCharsets.UTF_8);
+        if (ssid.isEmpty()) return null;
+        Handshake handshake = new Handshake(bssid, station);
+        handshake.ssid = ssid;
+        if ("01".equals(type) || "03".equals(type)) {
+            if ("03".equals(type)) return null;
+            byte[] pmkid = CaptureIndex.hexBytes(parts[2]);
+            if (pmkid == null || pmkid.length != 16) return null;
+            handshake.pmkid = pmkid;
+            String pair = parts[8];
+            if (pair.length() >= 2) {
                 try {
-                    done.put("capture", capture).put("ok", false)
-                            .put("keys", new JSONArray()).put("message", message);
-                } catch (Exception ignored) {
-                    // Plain values only.
+                    handshake.sha256 = (Integer.parseInt(pair.substring(0, 2), 16) & 0x02) != 0;
+                } catch (NumberFormatException ignored) {
+                    handshake.sha256 = false;
                 }
-                emitQuietly(done);
-                return true;
             }
-            // No wifi4 backend here: the Java cracker is the fallback.
-            AppLog.error("OpxEngine", failed);
-            return false;
+            return handshake;
         }
-        JSONObject reply = event("crack_started");
-        try {
-            reply.put("capture", capture).put("tool", command.optString("tool", "cpu_crack"));
-        } catch (Exception ignored) {
-            // Two plain strings.
+        if (!"02".equals(type) && !"04".equals(type)) return null;
+        byte[] mic = CaptureIndex.hexBytes(parts[2]);
+        byte[] anonce = CaptureIndex.hexBytes(parts[6]);
+        byte[] eapol = CaptureIndex.hexBytes(parts[7]);
+        if (mic == null || mic.length != 16 || anonce == null || anonce.length != 32
+                || eapol == null || eapol.length < 97) return null;
+        handshake.mic = mic;
+        handshake.anonce = anonce;
+        handshake.eapol = eapol;
+        // The client nonce rides in the key-nonce field of the keystone EAPOL frame.
+        handshake.snonce = java.util.Arrays.copyOfRange(eapol, 17, 49);
+        int keyInfo = (eapol[5] & 0xFF) | ((eapol[6] & 0xFF) << 8);
+        handshake.keyVersion = keyInfo & 0x07;
+        if ("04".equals(type)) {
+            if (parts.length < 12) return null;
+            handshake.ftPsk = true;
+            handshake.mdid = CaptureIndex.hexBytes(parts[9]);
+            handshake.r0khid = CaptureIndex.hexBytes(parts[10]);
+            handshake.r1khid = CaptureIndex.hexBytes(parts[11]);
+            if (!handshake.ftComplete()) return null;
         }
-        emitQuietly(reply);
-        if (started) {
-            cracking = true;
-            watchWifi4Crack(capture);
-        } else {
-            JSONObject done = event("crack_done");
-            try {
-                done.put("capture", capture).put("ok", false).put("keys", new JSONArray())
-                        .put("message", "wifi4 could not start the cracking job");
-            } catch (Exception ignored) {
-                // Plain values.
-            }
-            emitQuietly(done);
-        }
-        return true;
+        return handshake;
     }
 
-    /** wifi4's job queue only answers polls: turn them into crack_progress/crack_done events. */
-    private void watchWifi4Crack(String capture) {
-        Thread watcher = new Thread(() -> {
-            for (int i = 0; i < 7200; i++) {
-                try {
-                    Thread.sleep(500);
-                } catch (InterruptedException stopped) {
-                    return;
-                }
-                try {
-                    JSONObject status = new JSONObject(PythonChip.backendText("crack_poll"));
-                    JSONObject progress = event("crack_progress");
-                    progress.put("capture", capture)
-                            .put("percent", status.isNull("percent")
-                                    ? JSONObject.NULL : status.opt("percent"))
-                            .put("message", status.optString("message", ""))
-                            .put("detail", status.optString("detail", ""));
-                    emitQuietly(progress);
-                    if (status.optBoolean("done")) {
-                        JSONObject done = event("crack_done");
-                        JSONArray keys = status.optJSONArray("keys");
-                        done.put("capture", capture).put("ok", status.optBoolean("ok"))
-                                .put("keys", keys == null ? new JSONArray() : keys)
-                                .put("message", status.optString("message", ""));
-                        emitQuietly(done);
-                        cracking = false;
-                        return;
+    /** Every handshake saved in the vault or captures directory, optionally for one BSSID. */
+    private java.util.List<Handshake> savedHandshakes(String bssid) {
+        java.util.List<Handshake> out = new java.util.ArrayList<>();
+        String wanted = bssid == null ? "" : bssid.toLowerCase(java.util.Locale.US);
+        for (java.io.File dir : new java.io.File[]{
+                CaptureIndex.capturesDir(context), Vault.dir(context)}) {
+            java.io.File[] children = dir.listFiles();
+            if (children == null) continue;
+            for (java.io.File file : children) {
+                if (!file.isFile() || !file.getName().endsWith(".22000")) continue;
+                java.util.List<String> lines;
+                if (dir.getName().equals("vault")) {
+                    lines = CaptureIndex.lines(context, file.getName());
+                } else {
+                    try {
+                        String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+                                java.nio.charset.StandardCharsets.UTF_8);
+                        lines = CaptureIndex.hashLines(text);
+                    } catch (Exception failed) {
+                        lines = java.util.Collections.emptyList();
                     }
-                } catch (Throwable broken) {
-                    AppLog.error("OpxEngine", broken);
-                    cracking = false;
-                    return;
+                }
+                for (String line : lines) {
+                    Handshake parsed = handshakeFromLine(line);
+                    if (parsed == null) continue;
+                    if (!wanted.isEmpty() && !wanted.equalsIgnoreCase(parsed.bssid)) continue;
+                    out.add(parsed);
                 }
             }
-            cracking = false;
-        }, "wifi4-crack-watch");
-        watcher.setDaemon(true);
-        watcher.start();
+        }
+        return out;
+    }
+
+    /** Keep a recovered WPA key with the captures so the row and Keys screen show it. */
+    private void saveWpaKey(String bssid, String key) {
+        if (bssid == null || bssid.isEmpty() || key == null || key.isEmpty()) return;
+        try {
+            Vault.save(context, "wpa_" + bssid.replace(':', '-')
+                            .toLowerCase(java.util.Locale.US) + ".key",
+                    (key + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception failed) {
+            AppLog.info("OpxEngine", "cannot save the recovered key: " + failed.getMessage());
+        }
+    }
+
+    /** Wordlist files tried one after another, lazily. */
+    private static java.util.Iterator<String> chain(java.util.List<java.io.File> files) {
+        return new java.util.Iterator<String>() {
+            private int index = -1;
+            private java.util.Iterator<String> current = java.util.Collections.emptyIterator();
+
+            private void advance() {
+                while (!current.hasNext() && ++index < files.size()) {
+                    try {
+                        current = CpuCracker.wordlist(files.get(index));
+                    } catch (Exception failed) {
+                        current = java.util.Collections.emptyIterator();
+                    }
+                }
+            }
+
+            @Override
+            public boolean hasNext() {
+                advance();
+                return current.hasNext();
+            }
+
+            @Override
+            public String next() {
+                advance();
+                return current.next();
+            }
+        };
     }
 
     private void stopCrack() {
         cracking = false;
-        try {
-            wifi4Configure();
-            PythonChip.backendBool("crack_stop");
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-        }
         emitQuietly(event("crack_stopping"));
     }
 
     private void crackStatus() {
         JSONObject reply = event("crack_status");
-        boolean running = cracking;
         try {
-            wifi4Configure();
-            running = new JSONObject(PythonChip.backendText("crack_poll"))
-                    .optBoolean("running", running);
-        } catch (Throwable failed) {
-            AppLog.error("OpxEngine", failed);
-        }
-        try {
-            reply.put("running", running);
+            reply.put("running", cracking);
         } catch (Exception ignored) {
             // One plain boolean.
         }
@@ -1598,123 +1261,34 @@ public final class NativeEngine {
     }
 
     /**
-     * Poll wifi4's AP watcher while the card is attached: it saves the handshakes and PMKIDs the
-     * sink completed (with wifi4's dedupe and auto-crack), so its saves become capture_saved.
-     */
-    private void startWifi4VaultWatch() {
-        if (wifi4VaultWatch) return;
-        wifi4VaultWatch = true;
-        Thread watch = new Thread(() -> {
-            while (wifi4VaultWatch) {
-                try {
-                    Thread.sleep(1500);
-                } catch (InterruptedException stopped) {
-                    return;
-                }
-                if (!wifi4Attached) return;
-                try {
-                    JSONArray saved = new JSONArray(PythonChip.backendText("poll_captures"));
-                    for (int i = 0; i < saved.length(); i++) {
-                        JSONObject entry = saved.optJSONObject(i);
-                        if (entry == null) continue;
-                        emitQuietly(event("capture_saved")
-                                .put("file", entry.optString("path"))
-                                .put("bssid", entry.optString("bssid"))
-                                .put("ssid", entry.optString("ssid"))
-                                .put("kind", entry.optString("kind")));
-                    }
-                } catch (Throwable broken) {
-                    AppLog.error("OpxEngine", broken);
-                    return;
-                }
-            }
-        }, "wifi4-vault-watch");
-        watch.setDaemon(true);
-        watch.start();
-    }
-
-    /** wifi4's encryption text folded into the app's pill buckets, without a Java AP object. */
-    private static String bucketFor(String encryption) {
-        String text = encryption == null ? "" : encryption;
-        if ("WEP".equals(text)) return "WEP";
-        if (text.startsWith("WPA3")) return "WPA3";
-        if (text.startsWith("WPA2")) return "WPA2";
-        if (text.startsWith("WPA")) return "WPA";
-        return "OPEN";
-    }
-
-    /**
-     * End a scan. wifi4's array stays attached with its AP table after the hop stops: that table
-     * is what the target sheet reads (its attacks, clients and handshakes), so closing it here
-     * would leave every row after {@code scan_done} without a target — exactly what a closed
-     * array used to do. The card is released on detach and on engine stop, not at scan end, which
-     * is also how wifi4's own console keeps the radio after hopping stops.
+     * End a scan. The open card stays up with its scan book after the hop stops: that table is
+     * what the target sheet reads, so the card is released on detach and on engine stop.
      */
     private void stopScan() {
         boolean wasRunning = scanEngine.isRunning();
-        if (wifi4Attached) {
-            wifi4Scanning = false;
-            scanEngine.stop();
-            try {
-                // Stop hopping only: wifi4's stop_scan leaves the sink and its table readable.
-                PythonChip.backendBool("stop_scan");
-                wifi4Count = wifi4Refresh();
-            } catch (Throwable failed) {
-                AppLog.error("OpxEngine", failed);
-            }
-            // The rows already went out as network events; the count is wifi4's, not ScanBook's.
-            JSONObject done = event("scan_done");
-            try {
-                done.put("count", wifi4Count).put("frames", scanEngine.frames())
-                        .put("backend", "wifi4");
-            } catch (Exception ignored) {
-                // Plain values.
-            }
-            emitQuietly(done);
-            return;
-        }
         scanEngine.stop();
         releaseRadio();
         if (!wasRunning) emitScanDone();
     }
 
-    /**
-     * Drop both halves of the radio: wifi4's array (which owns the AP table) and the open card.
-     * Only a detach or an engine stop does this; a finished scan keeps both, so its targets stay
-     * attackable.
-     */
+    /** Stop any running campaign and close every open card. */
     private void releaseRadio() {
-        RootSupplicant supplicant = wpsSupplicant;
-        if (supplicant != null && supplicant.isRunning()) {
-            // A supplicant WPS campaign owns no card, so stop it directly as well.
+        Campaign running = campaign;
+        if (running != null) {
+            campaign = null;
             try {
-                PythonChip.backendBool("stop_attack");
-            } catch (Throwable ignored) {
-                // Its runtime may already be gone with the card.
-            }
-            try {
-                supplicant.stop();
+                running.stop();
             } catch (RuntimeException ignored) {
                 // Already stopped.
             }
         }
-        wifi4AttackRunning = false;
-        wifi4Kind = null;
-        wifi4Bssid = null;
-        boolean wasWifi4 = wifi4Attached;
-        wifi4Attached = false;
-        wifi4Scanning = false;
-        wifi4Count = 0;
-        wifi4Configured = false;
-        wifi4VaultWatch = false;
-        synchronized (wifi4Sent) {
-            wifi4Sent.clear();
-        }
-        if (wasWifi4) {
+        twin = null;
+        RootSupplicant supplicant = wpsSupplicant;
+        if (supplicant != null && supplicant.isRunning()) {
             try {
-                PythonChip.backendBool("close");
-            } catch (Throwable ignored) {
-                // Its runtime may already be gone with the card.
+                supplicant.stop();
+            } catch (RuntimeException ignored) {
+                // Already stopped.
             }
         }
         WifiChip stopping = chip;
@@ -1735,7 +1309,7 @@ public final class NativeEngine {
                 AppLog.info("OpxEngine", "closing the adapter: " + e.getMessage());
             }
         }
-        if (wasWifi4) emitQuietly(statusEvent());
+        emitQuietly(statusEvent());
     }
 
     /**
@@ -1769,7 +1343,7 @@ public final class NativeEngine {
         }
     }
 
-    /** The card is gone: wifi4's table and the attacks built on it go with it. */
+    /** The card is gone: the scan table and the attacks built on it go with it. */
     private void usbLost() {
         releaseRadio();
         emitQuietly(event("usb_detached"));
@@ -1820,7 +1394,7 @@ public final class NativeEngine {
 
     /**
      * True when the phone's own rooted WiFi radio is the one in use, so WPS should run through
-     * wpa_supplicant. A USB adapter keeps wifi4's own monitor-mode WPS campaign.
+     * wpa_supplicant. A USB adapter keeps the adapter's own path.
      */
     private boolean rootSupplicantActive() {
         if (!rootModeEnabled() || !RootMonitor.rootAvailable()) return false;
@@ -1869,7 +1443,7 @@ public final class NativeEngine {
                 AppLog.info("OpxEngine", "closing the root monitor: " + failed.getMessage());
             }
         }
-        if (stopping != null || wifi4Attached) releaseRadio();
+        if (stopping != null || !cards.isEmpty()) releaseRadio();
 
         if (campaign != null) {
             error("an attack is already running");
@@ -1884,11 +1458,6 @@ public final class NativeEngine {
 
     /** Every AP with the attacks the engine can actually run against it. */
     private void targets() throws Exception {
-        if (wifi4Attached) {
-            // The card is driven by wifi4's array: its table is the truth, clients included.
-            wifi4TargetsAsTargets();
-            return;
-        }
         JSONArray targets = new JSONArray();
         for (AccessPoint ap : scan.list()) {
             JSONObject entry = ap.toJson();
@@ -1919,107 +1488,16 @@ public final class NativeEngine {
             entry.put("attacks", attacks);
             targets.put(entry);
         }
-        emit(event("targets").put("targets", targets).put("handshakes", handshakes.size()));
-    }
-
-    /** wifi4's table with the app's attack list, so the target sheet reads wifi4's clients. */
-    private void wifi4TargetsAsTargets() {
-        wifi4Configure();
-        String json = PythonChip.backendText("targets");
-        JSONArray rows;
-        try {
-            rows = new JSONArray(json == null || json.isEmpty() ? "[]" : json);
-        } catch (Exception broken) {
-            error("wifi4 targets: " + broken.getMessage());
-            return;
-        }
-        JSONArray out = new JSONArray();
-        int handshakeCount = 0;
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject row = rows.optJSONObject(i);
-            if (row == null) continue;
-            try {
-                row.put("security", bucketFor(row.optString("privacy")));
-                row.put("attacks", attacksFor(row));
-                handshakeCount += row.optInt("handshakes");
-                out.put(row);
-            } catch (Exception ignored) {
-                // One malformed row must not hide the rest.
-            }
-        }
         JSONObject reply = event("targets");
         try {
-            JSONArray pooled = wifi4InterfaceInfo();
-            reply.put("targets", out).put("handshakes", handshakeCount).put("backend", "wifi4");
-            reply.put("interfaces", wifi4InterfaceNames(pooled)).put("interface_info", pooled);
-        } catch (Exception ignored) {
-            // Plain values.
-        }
-        emitQuietly(reply);
-    }
-
-    /** The cards the AP sheet can host on, in wifi4's own order. */
-    private void wifi4Interfaces() {
-        JSONArray pooled = wifi4InterfaceInfo();
-        JSONObject reply = event("wifi4_interfaces");
-        try {
-            reply.put("interfaces", wifi4InterfaceNames(pooled)).put("interface_info", pooled);
+            JSONArray pooled = interfaceInfo();
+            reply.put("targets", targets).put("handshakes", handshakes.size())
+                    .put("interfaces", interfaceNames(pooled))
+                    .put("interface_info", pooled);
         } catch (Exception ignored) {
             // Plain values only.
         }
         emitQuietly(reply);
-    }
-
-    /** wifi4's pooled cards with the fields the Evil Twin sheet's two selects need. */
-    private JSONArray wifi4InterfaceInfo() {
-        try {
-            return new JSONArray(PythonChip.backendText("interfaces"));
-        } catch (Exception ignored) {
-            // An empty list only means the sheet offers the connected card as both.
-            return new JSONArray();
-        }
-    }
-
-    /** The names of the cards wifi4's array holds ({@code wlan0}, {@code wlan1}, …). */
-    private static JSONArray wifi4InterfaceNames(JSONArray pooled) {
-        JSONArray names = new JSONArray();
-        for (int i = 0; i < pooled.length(); i++) {
-            JSONObject info = pooled.optJSONObject(i);
-            String name = info == null ? pooled.optString(i, "") : info.optString("name", "");
-            if (!name.isEmpty()) names.put(name);
-        }
-        return names;
-    }
-
-    /**
-     * The attacks wifi4's own campaigns can run against one of its rows: deauth, decloak (hidden),
-     * WEP, PMKID (WPA2/WPA3) and the WPS PIN. Evil Twin needs a second interface and the captive
-     * portal a running twin, so neither can start on the one card wifi4's array holds.
-     */
-    private JSONArray attacksFor(JSONObject row) {
-        JSONArray attacks = new JSONArray();
-        String encryption = row.optString("privacy");
-        attacks.put(attackEntry("deauth", true, ""));
-        if (row.optBoolean("hidden")) attacks.put(attackEntry("decloak", true, ""));
-        if ("WEP".equals(encryption)) {
-            attacks.put(attackEntry("wep", true, ""));
-        } else if (encryption.startsWith("WPA2") || encryption.startsWith("WPA3")) {
-            attacks.put(attackEntry("pmkid", true, ""));
-        }
-        if (row.optBoolean("wps")) {
-            boolean locked = row.optBoolean("wps_locked");
-            attacks.put(attackEntry("wps", !locked,
-                    locked ? context.getString(opx.wifi.R.string.wifi_attack_wps_locked) : ""));
-        }
-        if (row.optBoolean("eviltwin")) {
-            String reason = row.optString("eviltwin_reason", "");
-            attacks.put(attackEntry("eviltwin", reason.isEmpty(), reason));
-        }
-        if (row.optBoolean("saenguine")) {
-            String reason = row.optString("saenguine_reason", "");
-            attacks.put(attackEntry("saenguine", reason.isEmpty(), reason));
-        }
-        return attacks;
     }
 
     /** One attack as the target sheet reads it: a kind, a label, and whether it can start. */
@@ -2032,51 +1510,6 @@ public final class NativeEngine {
             // Four plain values cannot fail to serialize.
         }
         return entry;
-    }
-
-    /** The UI's attack command, run on wifi4's campaigns while wifi4 holds the card. */
-    private void wifi4AttackCommand(JSONObject command) {
-        String kind = command.optString("kind");
-        String bssid = command.optString("bssid");
-        if (bssid.isEmpty()) {
-            error("no target BSSID");
-            return;
-        }
-        String mapped = "wps".equals(kind) ? "pin" : kind;
-        if ("pin".equals(mapped) && rootSupplicantActive()) {
-            startRootSupplicantWps(bssid, command.optJSONObject("options"));
-            return;
-        }
-        switch (mapped) {
-            case "deauth":
-            case "pmkid":
-            case "pin":
-            case "pbc":
-            case "decloak":
-            case "wep":
-            case "saenguine":
-                // These campaigns own every knob themselves, exactly as in wifi4's TUI.
-                wifi4Attack(mapped, bssid, null);
-                return;
-            case "eviltwin": {
-                // EvilTwinInput: the modal's twin/punter cards, BSSID, channel and punt cycle.
-                // Its portal switch asks for the open AP instead, so a client can join and type.
-                JSONObject options = command.optJSONObject("options");
-                if (options != null && options.optBoolean("portal")) {
-                    wifi4Attack("portal", bssid, options);
-                    return;
-                }
-                wifi4Attack(mapped, bssid, options);
-                return;
-            }
-            case "portal":
-                // The AP crack mode: an open AP we host ourselves, with its own DHCP/DNS/portal.
-                wifi4Attack(mapped, bssid, command.optJSONObject("options"));
-                return;
-            default:
-                error(kind + " runs on the Java engine, which wifi4's array is holding the card from");
-                return;
-        }
     }
 
     private JSONObject runtime() {
@@ -2219,15 +1652,6 @@ public final class NativeEngine {
     private void shutdown() {
         stopped = true;
         cracking = false;
-        GpuBridge bridge = gpuBridge;
-        if (bridge != null) {
-            try {
-                bridge.close();
-            } catch (RuntimeException ignored) {
-                // The GL context may already be gone with the process.
-            }
-        }
-        gpuBridge = null;
         worker.shutdownNow();
         cracker.shutdownNow();
     }

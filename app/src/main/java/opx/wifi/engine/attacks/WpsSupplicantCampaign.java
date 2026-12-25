@@ -4,7 +4,6 @@ import android.content.Context;
 
 import opx.wifi.AppLog;
 import opx.wifi.engine.RootSupplicant;
-import opx.wifi.engine.chips.PythonChip;
 import opx.wifi.engine.crack.WpsPinDb;
 import opx.wifi.engine.crack.WpsPins;
 import opx.wifi.engine.dot11.Mac;
@@ -558,11 +557,6 @@ public final class WpsSupplicantCampaign extends Campaign {
                     + "PSK: " + foundPsk + "\n"
                     + "PIN: " + foundPin + "\n";
             Files.write(target.toPath(), body.getBytes(StandardCharsets.UTF_8));
-            try {
-                PythonChip.callIn("opx_wifi4", "refresh_captures");
-            } catch (Throwable ignored) {
-                // The capture index rebuilds on its next refresh anyway.
-            }
             if (events != null) {
                 JSONObject saved = event("capture_saved");
                 saved.put("bssid", bssid).put("kind", "pin");
