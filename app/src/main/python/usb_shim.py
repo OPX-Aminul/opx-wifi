@@ -24,10 +24,37 @@ _libusb = None
 _CONTEXT = [None]
 
 
+# libusb error codes (negative) mapped to the POSIX errno PyUSB reports.
+_ERRNO_FROM_LIBUSB = {
+    -1: errno.EIO,
+    -2: errno.EINVAL,
+    -3: errno.EACCES,
+    -4: errno.ENODEV,
+    -5: errno.ENOENT,
+    -6: errno.EBUSY,
+    -7: errno.ETIMEDOUT,
+    -8: errno.EOVERFLOW,
+    -9: errno.EPIPE,
+    -10: errno.EINTR,
+    -11: errno.ENOMEM,
+    -12: errno.ENOSYS,
+}
+
+
 class USBError(IOError):
-    def __init__(self, message, errno_=None):
+    """PyUSB's USBError shape: ``(strerror, error_code=None, errno=None)``.
+
+    The drivers raise ``usb.core.USBError("...", errno=errno.ENODEV)`` and read
+    ``errno`` / ``backend_error_code`` back, so the shim accepts the same keyword
+    and fills the matching POSIX errno from the libusb code.
+    """
+
+    def __init__(self, message="", error_code=None, errno=None):
         super().__init__(message)
-        self.errno = errno_
+        self.backend_error_code = error_code
+        if errno is None and isinstance(error_code, int):
+            errno = _ERRNO_FROM_LIBUSB.get(error_code)
+        self.errno = errno
 
 
 class USBTimeoutError(USBError):
@@ -67,7 +94,8 @@ def _open_library():
         return ctypes.CDLL(f"{directory}/libusb-1.0.so")
     except Exception as error:  # noqa: BLE001 - reported below
         errors.append(str(error))
-    raise USBError("libusb-1.0.so could not be loaded: " + "; ".join(errors), errno.ENOENT)
+    raise USBError("libusb-1.0.so could not be loaded: " + "; ".join(errors),
+                    errno=errno.ENOENT)
 
 
 def _lib():
@@ -95,7 +123,7 @@ def _lib():
         if rc == 0 and hasattr(lib, "libusb_set_option"):
             lib.libusb_set_option(context, 2)  # LIBUSB_OPTION_NO_DEVICE_DISCOVERY
     if rc < 0:
-        raise USBError(f"libusb initialisation failed: {rc}", -rc)
+        raise USBError(f"libusb initialisation failed: {rc}", rc)
     _CONTEXT[0] = context
     lib.libusb_wrap_sys_device.argtypes = [ctypes.c_void_p, ctypes.c_int,
                                            ctypes.POINTER(ctypes.c_void_p)]
@@ -124,7 +152,9 @@ def _lib():
 
 def _raise(code, what):
     if code < 0:
-        raise USBError(f"{what} failed: libusb error {code}", -code)
+        error_type = USBTimeoutError if code == -7 else USBError
+        raise error_type(f"{what} failed: libusb error {code}", code,
+                         _ERRNO_FROM_LIBUSB.get(code))
 
 
 class _Endpoint:
@@ -199,7 +229,7 @@ class Device:
                                       ctypes.byref(transferred),
                                       0 if timeout is None else int(timeout))
         if rc == -7:  # LIBUSB_ERROR_TIMEOUT
-            raise USBTimeoutError("bulk read timed out", errno.ETIMEDOUT)
+            raise USBTimeoutError("bulk read timed out", -7, errno.ETIMEDOUT)
         _raise(rc, "bulk read")
         return bytes(bytearray(buf[:transferred.value]))
 
@@ -212,7 +242,7 @@ class Device:
                                       ctypes.byref(transferred),
                                       0 if timeout is None else int(timeout))
         if rc == -7:
-            raise USBTimeoutError("bulk write timed out", errno.ETIMEDOUT)
+            raise USBTimeoutError("bulk write timed out", -7, errno.ETIMEDOUT)
         _raise(rc, "bulk write")
         return transferred.value
 
@@ -306,6 +336,13 @@ class _Configuration:
         return len(self._interfaces)
 
     def __getitem__(self, index):
+        # PyUSB also looks an interface up by (bInterfaceNumber, bAlternateSetting).
+        if isinstance(index, tuple) and len(index) == 2:
+            for interface in self._interfaces:
+                if (interface.bInterfaceNumber == index[0]
+                        and interface.bAlternateSetting == index[1]):
+                    return interface
+            raise IndexError(index)
         return self._interfaces[index]
 
     def set(self):
@@ -527,7 +564,7 @@ def install(fd: int, vendor: int, product: int):
     rc = lib.libusb_wrap_sys_device(_CONTEXT[0], int(fd), ctypes.byref(handle))
     # -5 (LIBUSB_ERROR_NOT_FOUND) can still leave a handle on some kernels; treat 0 as success.
     if rc != 0:
-        raise USBError(f"libusb_wrap_sys_device failed: {rc}", -rc)
+        raise USBError(f"libusb_wrap_sys_device failed: {rc}", rc)
     core = _CoreModule()
     core.device = Device(handle, vendor, product)
     _register(core)
