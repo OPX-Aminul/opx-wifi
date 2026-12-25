@@ -81,8 +81,8 @@ public final class PythonChip implements Driver {
     }
 
     /**
-     * Call any embedded-Python module function after {@link #ensurePython}. Used by the rooted
-     * internal-radio bridge ({@code opx_rootmon}); reflection keeps the JVM build Android-free.
+     * Call any embedded-Python module function after {@link #ensurePython}. Reflection keeps the
+     * JVM build Android-free.
      */
     public static Object callIn(String module, String function, Object... args) {
         if (!runtimeStarted) throw new IllegalStateException("embedded Python is not started");

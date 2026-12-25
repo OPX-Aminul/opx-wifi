@@ -25,9 +25,8 @@ import traceback
 
 import usb_shim
 
-#: fd (or virtual-card key, e.g. "root") -> session dict(driver, device, callback, vid, pid,
+#: fd -> session dict(driver, device, callback, vid, pid,
 #: entry, family). USB cards are keyed by their usbfs fd; the rooted internal-WiFi card is a
-#: virtual session added by opx_rootmon with device=None.
 _sessions = {}
 _last_key = None
 _loop = None
@@ -127,28 +126,6 @@ def start(fd, vendor, product, callback):
         global _last_key
         _last_key = key
         return getattr(driver, "mac_address", None)
-
-
-def add_virtual_session(key, driver, callback=None, entry=None, family="rootmon"):
-    """Register a card that is not a USB device (the rooted internal-WiFi radio).
-
-    A later :func:`stop` for the key closes the driver like any USB session.
-    """
-    global _last_key
-    with _lock:
-        _sessions[key] = {"driver": driver, "device": None, "callback": callback,
-                          "vid": None, "pid": None, "entry": entry, "family": family}
-        _last_key = key
-    return key
-
-
-def remove_virtual_session(key):
-    """Drop a virtual session without going through USB teardown."""
-    global _last_key
-    with _lock:
-        _sessions.pop(key, None)
-        if _last_key == key:
-            _last_key = next(reversed(_sessions), None) if _sessions else None
 
 
 def sessions():

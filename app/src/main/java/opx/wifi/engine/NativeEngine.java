@@ -295,8 +295,9 @@ public final class NativeEngine {
                         // monitor mode or packet injection still runs the attack.
                         startRootSupplicantWps(command.optString("bssid"),
                                 command.optJSONObject("options"));
-                    } else if (wifi4Attached || "eviltwin".equals(kind)
-                            || "saenguine".equals(kind)) {
+                    } else if (wifi4Attached
+                            || !rootSupplicantActive() && ("eviltwin".equals(kind)
+                                    || "saenguine".equals(kind))) {
                         wifi4AttackCommand(command);
                     } else {
                         attack(command);
@@ -392,7 +393,8 @@ public final class NativeEngine {
         scan.clear();
         WifiChip adapter = openChip(path);
         AppLog.info("OpxEngine", "adapter up: " + adapter.name() + " " + adapter.mac());
-        if (wifi4ScanStart(seconds, 0.12)) {
+        // The rooted internal radio is driven by the Java engine itself: no Python backend.
+        if (!(adapter instanceof RootChip) && wifi4ScanStart(seconds, 0.12)) {
             // wifi4's array now hops the card; frames still reach onFrame() for handshakes.
             adapter.startReceive(this::onFrame);
             return;
